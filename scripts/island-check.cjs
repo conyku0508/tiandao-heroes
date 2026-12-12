@@ -12,6 +12,11 @@ const assert=require('node:assert/strict');
   await p.waitForFunction(()=>getComputedStyle(document.querySelector('#notice')).opacity==='0');
   await p.screenshot({path:'/workspace/island-'+width+'.png'});
   assert.equal(await p.evaluate(()=>window.__game.world.state.mapVersion),5);
+  if(width===1440){
+   await p.evaluate(()=>{const s=window.__game.scene;s.cameras.main.setZoom(.58).centerOn(2048,1050)});
+   await p.waitForTimeout(400);await p.screenshot({path:"/workspace/island-overview.png"});
+   await p.click("#center");await p.waitForTimeout(350);
+  }
   await p.tap('[data-action="build"]');
   await p.tap('[data-kind="farmland"]');
   await p.waitForFunction(()=>window.__game.scene.plots.commandBuffer.length>100);
