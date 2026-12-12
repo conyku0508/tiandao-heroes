@@ -1,10 +1,11 @@
+import {finishSurface,ridges,terrace} from './Landscape';
 import Phaser from 'phaser';
 import {DENSE_ART} from '../data/denseArt';
 import {FORTRESS_SCENERY,BRIDGE_GROUPS,sceneryAt} from '../data/maps/denseFortress';
 import {makeTerrainMaterials} from './TerrainMaterials';
 import {SCENE_LANDMARKS,MOUNTAIN_SCENERY} from '../data/maps/qingling';
 import {ATLAS_CELLS} from '../data/art';
-import {World,type Tile} from '../systems/world';
+import {World,footprint,type Tile} from '../systems/world';
 import {heroDefinitions,SIZE,type BuildingKind} from '../data/rules';
 export const project=(x:number,y:number,z=0)=>({x:(x-y)*32+2048,y:(x+y)*16-z*16+80});
 export class FortressScene extends Phaser.Scene {
@@ -17,13 +18,19 @@ export class FortressScene extends Phaser.Scene {
  preload(){this.load.image('dense-heroes-atlas',import.meta.env.BASE_URL+'assets/dense-heroes-atlas.png');this.load.image('dense-atlas',import.meta.env.BASE_URL+'assets/dense-fortress-atlas.png');this.load.image('mountain-atlas',`${import.meta.env.BASE_URL}assets/mountain-atlas.png`);this.load.image('fortress-atlas',`${import.meta.env.BASE_URL}assets/fortress-atlas.png`);for(const key of ['plain','forest','hill','rock','river','road',...heroDefinitions.map((_,i)=>'hero-'+i)])this.load.image(key,`${import.meta.env.BASE_URL}assets/${key}.png`);}
  create(){
  const atlas=this.textures.get('fortress-atlas').getSourceImage() as HTMLImageElement;
- ATLAS_CELLS.forEach(([key,w,h],i)=>{const texture=this.textures.createCanvas(key,w,h)!;texture.getContext().imageSmoothingEnabled=false;texture.getContext().drawImage(atlas,(i%4)*atlas.width/4,Math.floor(i/4)*atlas.height/4,atlas.width/4,atlas.height/4,0,0,w,h);texture.refresh();});
+ ATLAS_CELLS.forEach(([key,w,h],i)=>{const texture=this.textures.createCanvas(key,w,h)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(atlas,(i%4)*atlas.width/4,Math.floor(i/4)*atlas.height/4,atlas.width/4,atlas.height/4,0,0,w,h);texture.refresh();});
  const mountains=this.textures.get('mountain-atlas').getSourceImage() as HTMLImageElement;
- MOUNTAIN_SCENERY.forEach(m=>{const texture=this.textures.createCanvas(m.key,m.width,m.height)!;texture.getContext().imageSmoothingEnabled=false;texture.getContext().drawImage(mountains,(m.cell%2)*mountains.width/2,Math.floor(m.cell/2)*mountains.height/2,mountains.width/2,mountains.height/2,0,0,m.width,m.height);texture.refresh();});
+ MOUNTAIN_SCENERY.forEach(m=>{const texture=this.textures.createCanvas(m.key,m.width,m.height)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(mountains,(m.cell%2)*mountains.width/2,Math.floor(m.cell/2)*mountains.height/2,mountains.width/2,mountains.height/2,0,0,m.width,m.height);texture.refresh();});
  const dense=this.textures.get('dense-atlas').getSourceImage() as HTMLImageElement;
- DENSE_ART.forEach(([key,w,h],i)=>{const texture=this.textures.createCanvas('dense-'+key,w,h)!;texture.getContext().imageSmoothingEnabled=false;texture.getContext().drawImage(dense,(i%4)*dense.width/4,Math.floor(i/4)*dense.height/4,dense.width/4,dense.height/4,0,0,w,h);texture.refresh();});
+ DENSE_ART.forEach(([key,w,h],i)=>{const texture=this.textures.createCanvas('dense-'+key,w,h)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(dense,(i%4)*dense.width/4,Math.floor(i/4)*dense.height/4,dense.width/4,dense.height/4,0,0,w,h);texture.refresh();});
  const heroAtlas=this.textures.get('dense-heroes-atlas').getSourceImage() as HTMLImageElement;
- heroDefinitions.forEach((_,i)=>{const texture=this.textures.createCanvas('dense-hero-'+i,32,44)!;texture.getContext().imageSmoothingEnabled=false;texture.getContext().drawImage(heroAtlas,(i%4)*heroAtlas.width/4,Math.floor(i/4)*heroAtlas.height/2,heroAtlas.width/4,heroAtlas.height/2,0,0,32,44);texture.refresh();});
+ heroDefinitions.forEach((_,i)=>{const texture=this.textures.createCanvas('dense-hero-'+i,32,44)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(heroAtlas,(i%4)*heroAtlas.width/4,Math.floor(i/4)*heroAtlas.height/2,heroAtlas.width/4,heroAtlas.height/2,0,0,32,44);texture.refresh();});
+ const shadow=this.textures.createCanvas('contact-shadow',128,64)!;
+ const shade=shadow.getContext();
+ shade.scale(1,.5);
+ const gradient=shade.createRadialGradient(64,64,12,64,64,64);
+ gradient.addColorStop(0,'#151808ad');gradient.addColorStop(.72,'#15180858');gradient.addColorStop(1,'#15180800');
+ shade.fillStyle=gradient;shade.fillRect(0,0,128,128);shadow.refresh();
  this.input.addPointer(2);this.cameras.main.setBackgroundColor('#233e38');
  this.refreshTerrain();
  this.marker=this.add.graphics().setDepth(1000);this.refreshBuildings();this.heroes=this.world.state.heroes.map(h=>{const p=project(h.x,h.y,this.world.tile(h.x,h.y).z);const sprite=this.add.image(p.x,p.y+16,'dense-hero-'+h.id).setOrigin(.5,1).setDepth(h.x+h.y+2).setInteractive({pixelPerfect:true,alphaTolerance:40});
@@ -40,8 +47,9 @@ export class FortressScene extends Phaser.Scene {
 
  for(const t of [...this.world.tiles].sort((a,b)=>a.x+a.y-b.x-b.y)){const p=project(t.x,t.y,t.z);const image=this.textures.get(t.kind).getSourceImage() as HTMLImageElement;
  // v3 uses shared corners for all land, so foothills and building ground meet continuously.
- if((this.world.state.mapVersion??1)>=3){const corner=(x:number,y:number)=>{const neighbors=[[x,y],[x-1,y],[x,y-1],[x-1,y-1]].filter(([xx,yy])=>xx>=0&&yy>=0&&xx<SIZE&&yy<SIZE).map(([xx,yy])=>this.world.tile(xx,yy));const z=neighbors.some(n=>n.kind==='river')?0:neighbors.reduce((a,n)=>a+n.z,0)/Math.max(1,neighbors.length);return project(x,y,z);};const points=[corner(t.x,t.y),corner(t.x+1,t.y),corner(t.x+1,t.y+1),corner(t.x,t.y+1)];const minX=Math.min(...points.map(v=>v.x)),minY=Math.min(...points.map(v=>v.y)),maxX=Math.max(...points.map(v=>v.x)),maxY=Math.max(...points.map(v=>v.y));ctx.save();ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();ctx.fillStyle=t.kind==='river'?'#357b87':t.kind==='road'?'#b5a079':t.kind==='rock'?'#7a806b':'#778b49';ctx.fill();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1;ctx.stroke();ctx.clip();ctx.fillStyle=materials.get(t.kind)!;ctx.fill();ctx.restore();
- if(this.world.state.mapVersion===4&&t.kind==='river'){for(const [dx,dy,a,b] of [[1,0,1,2],[0,1,2,3],[-1,0,3,0],[0,-1,0,1]]){const n=this.world.tile(t.x+dx,t.y+dy);if(n&&n.kind!=='river'){ctx.beginPath();ctx.moveTo(points[a].x,points[a].y);ctx.lineTo(points[b].x,points[b].y);ctx.strokeStyle='#596451';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#b1a986';ctx.lineWidth=3;ctx.stroke();ctx.lineWidth=1;}}}
+ if((this.world.state.mapVersion??1)>=3){const corner=(x:number,y:number)=>{const neighbors=[[x,y],[x-1,y],[x,y-1],[x-1,y-1]].filter(([xx,yy])=>xx>=0&&yy>=0&&xx<SIZE&&yy<SIZE).map(([xx,yy])=>this.world.tile(xx,yy));const z=neighbors.some(n=>n.kind==='river')?0:neighbors.reduce((a,n)=>a+n.z,0)/Math.max(1,neighbors.length);return project(x,y,z);};const points=[corner(t.x,t.y),corner(t.x+1,t.y),corner(t.x+1,t.y+1),corner(t.x,t.y+1)];const minX=Math.min(...points.map(v=>v.x)),minY=Math.min(...points.map(v=>v.y)),maxX=Math.max(...points.map(v=>v.x)),maxY=Math.max(...points.map(v=>v.y));ctx.save();ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();ctx.fillStyle=t.kind==='river'?'#357b87':t.kind==='road'?'#b5a079':t.kind==='rock'?'#7a806b':'#778b49';ctx.fill();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1;ctx.stroke();ctx.clip();ctx.fillStyle=materials.get(t.kind)!;ctx.fill();
+ if(this.world.state.mapVersion===4)finishSurface(ctx,t,points,(x,y)=>this.world.tile(x,y));
+ ctx.restore();
  continue;}
  // Natural mountains use a continuous corner mesh, avoiding stair-step cubes.
  if(t.kind==='rock'&&this.world.state.mapVersion===2){const corner=(x:number,y:number)=>{const cells=[[x,y],[x-1,y],[x,y-1],[x-1,y-1]].map(([xx,yy])=>this.world.tile(xx,yy)).filter(Boolean);const height=cells.reduce((sum,c)=>sum+c.z,0)/cells.length;return project(x,y,height);};const points=[corner(t.x,t.y),corner(t.x+1,t.y),corner(t.x+1,t.y+1),corner(t.x,t.y+1)];for(const [a,b,shade] of [[1,2,'#58614f'],[2,3,'#68725b']] as [number,number,string][]){const pa=points[a],pb=points[b];const bottomA=project(t.x+(a===1?1:a===2?1:0),t.y+(a===1?0:1),0),bottomB=project(t.x+(b===1?1:b===2?1:0),t.y+(b===1?0:1),0);ctx.fillStyle=shade;ctx.beginPath();ctx.moveTo(pa.x,pa.y);ctx.lineTo(pb.x,pb.y);ctx.lineTo(bottomB.x,bottomB.y);ctx.lineTo(bottomA.x,bottomA.y);ctx.closePath();ctx.fill();}ctx.save();ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();ctx.fillStyle='#737c66';ctx.fill();ctx.clip();for(let k=0;k<32;k++){const xx=p.x-32+((k*17+t.x*11)%64),yy=p.y-20+((k*13+t.y*7)%65);ctx.strokeStyle=k%3?'#46594755':'#bcc09a55';ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(xx+7,yy-3);ctx.stroke();}ctx.restore();continue;}
@@ -51,23 +59,67 @@ export class FortressScene extends Phaser.Scene {
  if(t.kind==='road'){ctx.save();ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+32,p.y+16);ctx.lineTo(p.x,p.y+32);ctx.lineTo(p.x-32,p.y+16);ctx.closePath();ctx.clip();for(let a=0;a<5;a++)for(let b=0;b<5;b++){const sx=p.x+(a-b)*7,sy=p.y+3+(a+b)*3.5;ctx.fillStyle=['#b1a68c','#c1b397','#a79e87'][(a+b+t.x+t.y)%3];ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+6,sy+3);ctx.lineTo(sx,sy+6);ctx.lineTo(sx-6,sy+3);ctx.closePath();ctx.fill();}ctx.restore();}
  if(t.kind==='river'){ctx.strokeStyle='#a4d7c44a';ctx.beginPath();ctx.moveTo(p.x-15,p.y+17);ctx.lineTo(p.x-7,p.y+17);ctx.moveTo(p.x+6,p.y+11);ctx.lineTo(p.x+18,p.y+11);ctx.stroke();}
  }
+ if(this.world.state.mapVersion===4){
+  for(const t of this.world.tiles){
+   if(t.x<20||t.x>40||t.y<20||t.y>40)continue;
+   const p=project(t.x,t.y,t.z);
+   const below=this.world.tile(t.x,t.y+1);
+   if(t.z===below.z+1&&below.kind!=='river'&&t.y<40){
+    terrace(ctx,project(t.x,t.y+1,t.z),below.kind==='road'&&(t.kind==='road'||t.x%5===0));
+   }
+   if(t.kind!=='plain')continue;
+   const bank=this.world.near(t.x,t.y,'river',1);
+   const border=t.x===20||t.y===20||t.y===40||t.x===40;
+   const n=(t.x*47+t.y*29+t.x*t.y*13)%97;
+   if(!bank&&!border&&n>34)continue;
+   const size=bank?22+n%14:border?45+n%16:17+n%17;
+   const leaf=this.textures.get(n%3?'dense-tree':'undergrowth').getSourceImage() as HTMLCanvasElement;
+   ctx.drawImage(leaf,p.x-size/2+(n%19-9),p.y+23-size,size,size);
+  }
+ }
  ground.refresh();this.terrainObjects.push(this.add.image(0,0,'ground').setOrigin(0).setDepth(-1));
- for(const t of this.world.tiles){if(t.kind==='forest'){const p=project(t.x,t.y,t.z);this.terrainObjects.push(this.add.image(p.x,p.y+15,this.artKey('tree')).setOrigin(.5,1).setTint(this.world.state.mapVersion===4?0xd4dec2:0xffffff).setScale(.8+((t.x*7+t.y)%5)*.08).setDepth(t.x+t.y+.4));}else if(t.kind==='rock'&&(t.x*7+t.y*13)%4===0){const p=project(t.x,t.y,t.z);this.terrainObjects.push(this.add.image(p.x,p.y+24,this.artKey('outcrop')).setOrigin(.5,1).setScale(this.world.state.mapVersion===4?.8:t.z>=4?1.8:1.15).setDepth(t.x+t.y+.3));}else if(t.kind==='plain'&&(t.x*19+t.y*7)%(this.world.state.mapVersion===4?11:23)===0&&!this.world.at(t.x,t.y)){const p=project(t.x,t.y,t.z);this.terrainObjects.push(this.add.image(p.x,p.y+24,'undergrowth').setOrigin(.5,1).setDepth(t.x+t.y+.2));}}
+ if(this.world.state.mapVersion===4){
+  for(const [x,y,width] of ridges){
+   const t=this.world.tile(x,y);
+   if(t.kind!=='rock')continue;
+   const p=project(x,y,t.z);
+   this.terrainObjects.push(this.add.image(p.x,p.y+38,(x+y)%3?'ridge':'wooded-slope')
+    .setDisplaySize(width,width*.85).setOrigin(.5,1).setFlipX(x%2===0).setDepth(x+y+.6));
+  }
+ }
+ for(const t of this.world.tiles){
+ if(this.world.state.mapVersion===4&&t.x>=42&&t.x<=44&&t.y>=27&&t.y<=31){
+  const p=project(t.x,t.y,t.z);
+  if(t.kind==='rock')this.terrainObjects.push(this.add.image(p.x,p.y+6,'dense-outcrop').setScale(.55).setDepth(.1));
+  continue;
+ }
+ if(t.kind==='forest'){const p=project(t.x,t.y,t.z);this.terrainObjects.push(this.add.image(p.x,p.y+15,this.artKey('tree')).setOrigin(.5,1).setTint(this.world.state.mapVersion===4?0xd4dec2:0xffffff).setFlipX(t.x%2===0).setScale(.53+((t.x*7+t.y)%7)*.09).setDepth(t.x+t.y+.4));}else if(t.kind==='rock'&&(this.world.state.mapVersion===4||(t.x*7+t.y*13)%4===0)){const p=project(t.x,t.y,t.z);this.terrainObjects.push(this.add.image(p.x,p.y+24,this.artKey('outcrop')).setOrigin(.5,1).setScale(this.world.state.mapVersion===4?.68+(t.x*17+t.y*3)%7*.08:t.z>=4?1.8:1.15).setDepth(t.x+t.y+.3));}else if(t.kind==='plain'&&(t.x*19+t.y*7)%(this.world.state.mapVersion===4?11:23)===0&&!this.world.at(t.x,t.y)){const p=project(t.x,t.y,t.z);this.terrainObjects.push(this.add.image(p.x,p.y+24,'undergrowth').setOrigin(.5,1).setDepth(t.x+t.y+.2));}}
 
  if(this.world.state.mapVersion===2||this.world.state.mapVersion===3){for(const m of MOUNTAIN_SCENERY.filter(m=>this.world.state.mapVersion!==3||m.key!=='eastcliff')){const p=project(m.x,m.y,this.world.state.mapVersion===3?Math.min(m.z,2):m.z);this.terrainObjects.push(this.add.image(p.x,p.y+32,m.key).setOrigin(.5,1).setScale(this.world.state.mapVersion===3?.8:1).setDepth(m.x+m.y+(m.cell===3?-1:.5)));}}
  if(this.world.state.mapVersion===2){for(const mark of SCENE_LANDMARKS.filter(m=>m.name==='河谷沃田'||m.name==='青嶺後山')){const p=project(mark.x,mark.y,mark.z);this.terrainObjects.push(this.add.text(p.x,p.y-35,mark.name,{fontFamily:'serif',fontSize:'12px',color:'#e5dbb5',backgroundColor:'#23352cc9',padding:{x:7,y:4}}).setOrigin(.5).setDepth(800).setAlpha(.8));}}
  }
  private pickSprite(x:number,y:number,hero:number|null,name?:string){if(this.input.activePointer.event?.target!==this.game.canvas)return;if(this.moved||this.pinch)return;this.spritePicked=true;this.selected={x,y};if(name&&!this.preview)this.onScenery(name);else this.onSelect(x,y,hero);}
  artKey(key:string){return this.textures.exists('dense-'+key)?'dense-'+key:key;}
- center(){const dense=this.world.state.mapVersion===4;const p=dense?project(29,29,0):project(27,26,2);this.cameras.main.setZoom(dense?(this.scale.width<1050?1:1.1):(this.scale.width<1050?1.05:1.4));this.cameras.main.centerOn(p.x,p.y);}
+ center(){const dense=this.world.state.mapVersion===4;const p=dense?project(29,29,this.scale.height<500?3:0):project(27,26,2);this.cameras.main.setZoom(dense?(this.scale.width<1050?1:1.1):(this.scale.width<1050?1.05:1.4));this.cameras.main.centerOn(p.x,p.y);}
  zoomAt(zoom:number,x=this.scale.width/2,y=this.scale.height/2){const c=this.cameras.main,old=c.getWorldPoint(x,y);c.setZoom(Phaser.Math.Clamp(zoom,.35,2));const next=c.getWorldPoint(x,y);c.scrollX+=old.x-next.x;c.scrollY+=old.y-next.y;}
  refreshBuildings(){this.objects.forEach(o=>o.destroy());this.objects=[];
- if(this.world.state.mapVersion===4)for(const s of FORTRESS_SCENERY){if(s.key==='plot'&&this.world.at(s.x,s.y))continue;const p=project(s.x+(s.width-1)/2,s.y+(s.height-1)/2,this.world.tile(s.x,s.y).z);const prop=this.add.image(p.x,p.y+25,(s.key==='tree'&&this.world.near(s.x,s.y,'river',2)?'undergrowth':this.artKey(s.key))).setTint(s.key==='tree'?0xd4dec2:0xffffff).setOrigin(.5,1).setDepth(s.key==='plot'?-.5:s.x+s.y+1);
+ if(this.world.state.mapVersion===4)for(const s of FORTRESS_SCENERY){if(s.key==='plot'&&this.world.state.buildings.some(b=>b.x<s.x+s.width&&b.y<s.y+s.height&&b.x+footprint(b.kind)>s.x&&b.y+footprint(b.kind)>s.y))continue;const p=project(s.x+(s.width-1)/2,s.y+(s.height-1)/2,this.world.tile(s.x,s.y).z);const prop=this.add.image(p.x,p.y+25,(s.key==='tree'&&this.world.near(s.x,s.y,'river',2)?'undergrowth':this.artKey(s.key))).setTint(s.key==='tree'?0xd4dec2:0xffffff).setOrigin(.5,1).setDepth(s.key==='plot'?-.5:s.x+s.y+1);
+ if(s.key.startsWith('wall')||s.key==='gate'){
+  const gate=s.key==='gate';
+  prop.setY(project(s.x,s.y,0).y+32);
+  if(s.y===19)prop.setFlipX(gate);
+ }
  if(s.key!=='plot')prop.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',()=>this.pickSprite(s.x,s.y,null,s.name));this.objects.push(prop);}
  for(const b of this.world.state.buildings){let flip=false,groupedBridge=false;
  if(this.world.state.mapVersion===4&&b.kind==='bridge'){const group=BRIDGE_GROUPS.find(g=>b.x>=g.x&&b.x<g.x+g.width&&b.y>=g.y&&b.y<g.y+g.height);if(group&&Array.from({length:group.width*group.height},(_,i)=>this.world.at(group.x+i%group.width,group.y+Math.floor(i/group.width))).every(cell=>cell?.kind==='bridge'&&cell.progress===1)){if(b.x!==group.x||b.y!==group.y)continue;flip=group.flip;groupedBridge=true;}}
- const p=project(b.x+.5,b.y+.5,this.world.tile(b.x,b.y).z);const image=this.add.image(p.x,p.y+32,this.artKey(b.kind)).setFlipX(flip).setOrigin(.5,1).setDepth(b.x+b.y+2).setAlpha(b.progress<1?.6:1);if(b.kind==='fence'||(b.kind==='bridge'&&!groupedBridge))image.setScale(.52);image.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',()=>this.pickSprite(b.x,b.y,null));this.objects.push(image);
- if(this.world.state.mapVersion===4&&!['road','bridge','fence','housing'].includes(b.kind)){const label=this.add.text(p.x,p.y+28-image.displayHeight*.85,({headquarters:'聚義堂',farmland:'農田',market:'市場',tavern:'酒館',barracks:'軍營','training-ground':'演武場',fishery:'漁場'} as Record<string,string>)[b.kind]??'',{fontFamily:'serif',fontSize:'11px',backgroundColor:'#18231ce8',color:'#eee5c9',padding:{x:5,y:2}}).setOrigin(.5).setDepth(b.x+b.y+3);this.objects.push(label);}
+ const offset=this.world.state.mapVersion===4&&b.kind==='housing'?0:.5;
+ const p=project(b.x+offset,b.y+offset,this.world.tile(b.x,b.y).z);if(this.world.state.mapVersion===4&&!['bridge','road','fence'].includes(b.kind)){
+  const width=b.kind==='housing'?94:142;
+  this.objects.push(this.add.image(p.x+6,p.y+11,'contact-shadow').setDisplaySize(width,width*.5).setDepth(-.25));
+ }
+ const image=this.add.image(p.x,p.y+32,this.artKey(b.kind)).setFlipX(flip).setOrigin(.5,1).setDepth(b.x+b.y+2).setAlpha(b.progress<1?.6:1);if(b.kind==='housing'&&this.world.state.mapVersion===4)image.setScale(.91).setDepth(b.x+b.y+1);
+ if(b.kind==='fence'||(b.kind==='bridge'&&!groupedBridge))image.setScale(.52);image.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',()=>this.pickSprite(b.x,b.y,null));this.objects.push(image);
+ if(this.world.state.mapVersion===4&&!['road','bridge','fence','housing'].includes(b.kind)){const label=this.add.text(p.x,p.y+28-image.displayHeight*.85,({headquarters:'聚義堂',farmland:'農田',market:'市場',tavern:'酒館',barracks:'軍營','training-ground':'演武場',fishery:'漁場'} as Record<string,string>)[b.kind]??'',{fontFamily:'serif',fontSize:'14px',backgroundColor:'#191817f5',color:'#eee5c9',padding:{x:5,y:2}}).setOrigin(.5).setDepth(800);this.objects.push(label);}
  if(b.progress<1){const text=this.add.text(p.x,p.y-55,Math.round(b.progress*100)+'%',{fontSize:'13px',backgroundColor:'#172c29',color:'#efdca7'}).setOrigin(.5).setDepth(900);this.objects.push(text);}}}
  update(_time:number,delta:number){this.elapsed+=Math.min(delta,250)*this.speed;while(this.elapsed>=100){this.world.advance(1);this.elapsed-=100;}for(const h of this.world.state.heroes){const p=project(h.x,h.y,this.world.tile(h.x,h.y).z),sprite=this.heroes[h.id];sprite.setPosition(p.x,p.y+16).setScale(1).setDepth(h.x+h.y+3);sprite.setTexture(this.world.tile(h.x,h.y).kind==='river'&&!this.world.at(h.x,h.y)?'boat':'dense-hero-'+h.id);sprite.clearTint();}
  this.marker.clear();if(this.selected){const {x,y}=this.selected,n=this.preview&& !['road','fence','bridge','housing'].includes(this.preview)?2:1;const valid=!this.preview||!this.world.canBuild(this.preview,x,y);this.marker.lineStyle(2,valid?0xe6cb7c:0xe27d69,.9);for(let j=0;j<n;j++)for(let i=0;i<n;i++){if(x+i>=SIZE||y+j>=SIZE)continue;const p=project(x+i,y+j,this.world.tile(x+i,y+j).z);this.marker.strokePoints([{x:p.x,y:p.y},{x:p.x+32,y:p.y+16},{x:p.x,y:p.y+32},{x:p.x-32,y:p.y+16}],true);}}
