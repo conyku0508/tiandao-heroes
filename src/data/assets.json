@@ -359,5 +359,16 @@
       0.5,
       1
     ]
+  },
+  {
+    "id": "courtyards",
+    "version": "0.6.0",
+    "source": "Original image_gen Song courtyard and landscape atlas, 2026-12-13",
+    "license": "Original generated design",
+    "status": "temporary",
+    "path": "assets/courtyards.png",
+    "columns": 4,
+    "rows": 4,
+    "manifest": "src/data/courtyards.ts"
   }
 ]
