@@ -1,12 +1,14 @@
+import {ISLAND_START,ISLAND_HEROES,islandTile} from '../data/maps/island';
 import {denseFortressTile,STARTING_BUILDINGS,BRIDGE_GROUPS,sceneryAt} from '../data/maps/denseFortress';
 import {qinglingTile,qinglingNaturalTile} from '../data/maps/qingling';
 import {SIZE,RULES,definitions,heroDefinitions,type BuildingKind} from '../data/rules';
 export type Tile={x:number;y:number;z:number;kind:'plain'|'forest'|'hill'|'river'|'rock'|'road'};
 export type Building={id:number;kind:BuildingKind;x:number;y:number;progress:number;scale:number;level:1|2|3};
 export type Hero={id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
-export type State={version:1;mapVersion?:1|2|3|4;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
+export type State={version:1;mapVersion?:1|2|3|4|5;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
 export const index=(x:number,y:number)=>y*SIZE+x;
-export function generateMap(version:1|2|3|4=4):Tile[]{
+export function generateMap(version:1|2|3|4|5=5):Tile[]{
+ if(version===5)return Array.from({length:SIZE*SIZE},(_,i)=>islandTile(i%SIZE,Math.floor(i/SIZE)));
  if(version===4)return Array.from({length:SIZE*SIZE},(_,i)=>denseFortressTile(i%SIZE,Math.floor(i/SIZE)));
  if(version===3)return Array.from({length:SIZE*SIZE},(_,i)=>qinglingNaturalTile(i%SIZE,Math.floor(i/SIZE)));
  if(version===2)return Array.from({length:SIZE*SIZE},(_,i)=>qinglingTile(i%SIZE,Math.floor(i/SIZE)));
@@ -21,10 +23,10 @@ export function generateMap(version:1|2|3|4=4):Tile[]{
 export const footprint=(kind:BuildingKind)=>['road','fence','bridge','housing'].includes(kind)?1:2;
 export class World {
  tiles:Tile[]; state:State;
- constructor(state?:State){this.tiles=generateMap(state?(state.mapVersion??1):4);this.state=state??{version:1,mapVersion:4,ruleset:RULES.version,tick:0,seed:108,money:2400,food:1600,population:240,satisfaction:82,tax:15,buildings:[],heroes:heroDefinitions.map((_,id)=>({id,x:26+(id%4),y:29+Math.floor(id/4),target:null,path:[],stamina:100,status:'待命'})),nextId:1,log:['青嶺寨初立。選一片空地，開始第一座耕地。']};
- if(!state){for(const [kind,x,y] of STARTING_BUILDINGS)this.state.buildings.push({id:this.state.nextId++,kind,x,y,progress:1,scale:1,level:1});
- for(const group of BRIDGE_GROUPS)for(let y=group.y;y<group.y+group.height;y++)for(let x=group.x;x<group.x+group.width;x++)this.state.buildings.push({id:this.state.nextId++,kind:'bridge',x,y,progress:1,scale:1,level:1});
- this.state.heroes.forEach((h,i)=>{const positions=[[28,27],[24,27],[31,23],[37,29],[25,37],[29,36],[37,37],[31,39]];[h.x,h.y]=positions[i];});}}
+ constructor(state?:State,start:4|5=5){this.tiles=generateMap(state?(state.mapVersion??1):start);this.state=state??{version:1,mapVersion:start,ruleset:RULES.version,tick:0,seed:108,money:2400,food:1600,population:240,satisfaction:82,tax:15,buildings:[],heroes:heroDefinitions.map((_,id)=>({id,x:26+(id%4),y:29+Math.floor(id/4),target:null,path:[],stamina:100,status:'待命'})),nextId:1,log:['青嶺寨初立。選一片空地，擴建耕地。']};
+ if(!state){for(const [kind,x,y] of start===5?ISLAND_START:STARTING_BUILDINGS)this.state.buildings.push({id:this.state.nextId++,kind,x,y,progress:1,scale:1,level:1});
+ if(start===4)for(const group of BRIDGE_GROUPS)for(let y=group.y;y<group.y+group.height;y++)for(let x=group.x;x<group.x+group.width;x++)this.state.buildings.push({id:this.state.nextId++,kind:'bridge',x,y,progress:1,scale:1,level:1});
+ this.state.heroes.forEach((h,i)=>{const positions=start===5?ISLAND_HEROES:[[28,27],[24,27],[31,23],[37,29],[25,37],[29,36],[37,37],[31,39]];[h.x,h.y]=positions[i];});}}
 
  tile(x:number,y:number){return this.tiles[index(x,y)];}
  at(x:number,y:number){return this.state.buildings.find(b=>x>=b.x&&x<b.x+footprint(b.kind)&&y>=b.y&&y<b.y+footprint(b.kind));}

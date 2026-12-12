@@ -7,7 +7,7 @@ import {definitions,heroDefinitions,RULES,type BuildingKind} from './data/rules'
 import {saveWorld,loadWorld} from './services/save';
 import './style.css';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
-let world=new World(),selectedBuilding:number|null=null,selectedHero:number|null=null,mode='',buildKind:BuildingKind|null=null,selectedWorkers=new Set<number>(),assigning=false,started=false,busy=false;
+let world=new World(undefined,import.meta.env.DEV&&new URLSearchParams(location.search).has('legacy4')?4:5),selectedBuilding:number|null=null,selectedHero:number|null=null,mode='',buildKind:BuildingKind|null=null,selectedWorkers=new Set<number>(),assigning=false,started=false,busy=false;
 const scene=new FortressScene('fortress');scene.world=world;
 $<HTMLButtonElement>('start').disabled=true;$<HTMLButtonElement>('continue').disabled=true;scene.ready=()=>{$<HTMLButtonElement>('start').disabled=false;$<HTMLButtonElement>('continue').disabled=false;};
 // Avoid lower-edge WebGL clipping observed on short landscape viewports.
@@ -40,7 +40,7 @@ function help(){mode='help';heading('開寨指引','原創像素原型 · 所有
 scene.onScenery=name=>{mode='scenery';heading(name,'山寨場景設施');panel.insertAdjacentHTML('beforeend','<p>寨牆會阻擋通行，寨門保留出入口。景觀倉儲院落占用土地；本版不提供產出、升級或拆除，避免將美術景觀誤作已實作的生產設施。</p>');};
 scene.onSelect=(x,y,hero)=>{if(buildKind){renderPlacement();return;}const b=world.at(x,y);if(assigning&&selectedWorkers.size&&b){toast(world.assign([...selectedWorkers],b.id)??'好漢已出發');selectedBuilding=b.id;assigning=false;openBuilding();return;}if(hero!==null){selectedHero=hero;openHero();}else if(b){selectedBuilding=b.id;openBuilding();}else{mode='tile';heading('山野空地',`地塊 ${x}, ${y} · 高度 ${world.tile(x,y).z}`);panel.insertAdjacentHTML('beforeend','<p>選擇適合的土地，讓新的設施在這裡生根。</p><button id="tile-build" class="primary wide">在此營建</button>');$('tile-build').onclick=openBuild;}};
 function enter(){started=true;$('welcome').hidden=true;setSpeed(0);toast('歡迎來到青嶺寨。先營建一片耕地，再指派好漢。');}
-async function load(){if(busy)return;busy=true;try{const next=await loadWorld();world=next;scene.world=world;scene.refreshTerrain();scene.refreshBuildings();scene.center();close();enter();toast(world.state.mapVersion===4?'進度已載入，時間暫停':'舊進度已載入、素材已更新；新聚落布局需開始新局。');}catch(e){toast((e as Error).message);}finally{busy=false;}}
+async function load(){if(busy)return;busy=true;try{const next=await loadWorld();world=next;scene.world=world;scene.refreshTerrain();scene.refreshBuildings();scene.center();close();enter();toast(world.state.mapVersion===5?'進度已載入，時間暫停':'舊地圖已保留。環水主島請從新局開始。');}catch(e){toast((e as Error).message);}finally{busy=false;}}
 $('start').onclick=enter;$('continue').onclick=load;
 $('toolbar').onclick=async e=>{const action=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;if(action==='build')openBuild();if(action==='heroes'){assigning=false;openHeroes();}if(action==='overview')overview();if(action==='help')help();if(action==='save'&&!busy){busy=true;try{await saveWorld(world);toast('已儲存至此瀏覽器（IndexedDB）');}catch{toast('儲存失敗，請確認瀏覽器儲存權限');}finally{busy=false;}}if(action==='load'){heading('讀取進度','讀檔會取代目前尚未儲存的進度。');panel.insertAdjacentHTML('beforeend','<button id="confirm-load" class="primary wide">確認讀取</button>');$('confirm-load').onclick=load;}};
 $('collapse').onclick=()=>document.querySelector('footer')!.classList.toggle('collapsed');$('zoom-in').onclick=()=>scene.zoomAt(scene.cameras.main.zoom*1.2);$('zoom-out').onclick=()=>scene.zoomAt(scene.cameras.main.zoom/1.2);$('center').onclick=()=>scene.center();
