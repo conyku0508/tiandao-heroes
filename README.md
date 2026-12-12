@@ -29,13 +29,13 @@ npm run dev
 
 ## 美術狀態
 
-目前使用依使用者參考圖風格設計的原創建築／環境4×4圖集及人物4×2圖集，由image_gen產生並做透明處理。群聚民居、寨牆寨門、水道、橋梁、院落與農田共同構成新版聚落。素材與人物面板一致，可獨立替換；來源、版本與格號記錄於src/data/assets.json，完整說明見[整體美術重做](docs/DENSE-ART-DIRECTION.md)。舊版程序素材與生成腳本保留作歷史版本；正常建置不需Python。
+目前使用依使用者參考圖風格設計的原創建築／環境4×4圖集及人物4×2圖集，由image_gen產生並做透明處理。v5 新增 3×3 等角建築與山景圖集，開局有三戶民居、聚義堂、農田和漁場。素材與人物面板一致，可獨立替換；來源、版本與格號記錄於src/data/assets.json，完整說明見[整體美術重做](docs/DENSE-ART-DIRECTION.md)。舊版程序素材與生成腳本保留作歷史版本；正常建置不需Python。
 
-新局為聚落美術v4。舊存檔保留原地圖及進度，但建築、林木和人物套用新素材。人物目前為靜態造型，素材仍待美術方向驗收。
+新局為環水主島 v5。舊存檔保留原地圖及進度。南側 x=25–40，y=29–44 保留 16×16 空地。建設模式綠格為合法起點，金框為完整地基。人物目前為靜態造型，素材仍待美術方向驗收。
 
 ## 測試
 
-`npm run typecheck`、`npm test`、`npm run build`。美術與小地圖檢查：node scripts/dense-art-check.cjs、node scripts/classic-ui-check.cjs。啟動dev後執行 `node scripts/browser-check.cjs` 進行Chromium流程測試；預設 `/usr/bin/chromium`，可設CHROMIUM_PATH。測試專用狀態入口僅DEV且網址帶?test時啟用，production不提供。
+`npm run typecheck`、`npm test`、`npm run build`。新局觸控檢查用 node scripts/island-check.cjs。舊圖回歸檢查用 node scripts/dense-art-check.cjs、node scripts/classic-ui-check.cjs。啟動dev後執行 `node scripts/browser-check.cjs` 進行Chromium流程測試；預設 `/usr/bin/chromium`，可設CHROMIUM_PATH。測試專用狀態入口僅DEV且網址帶?test時啟用，production不提供。
 
 ## 部署
 
@@ -49,4 +49,4 @@ PR/push CI執行npm ci、型別檢查、測試和build，提供dist artifact下�
 
 ## 經典介面更新
 
-上方內政／人物／情報與存讀檔選單、灰色藍標題浮窗、底部事件及右下可操作小地圖。新局為聚落美術v4，v1/v2/v3舊存檔保留各自地形。查核來源與差異見 [CLASSIC-UI-REFERENCE](docs/CLASSIC-UI-REFERENCE.md)。
+上方內政／人物／情報與存讀檔選單、灰色藍標題浮窗、底部事件及右下可操作小地圖。新局為環水主島 v5，v1/v2/v3/v4 舊存檔保留各自地形。查核來源與差異見 [CLASSIC-UI-REFERENCE](docs/CLASSIC-UI-REFERENCE.md)。

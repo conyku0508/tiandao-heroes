@@ -370,5 +370,14 @@
     "columns": 4,
     "rows": 4,
     "manifest": "src/data/courtyards.ts"
+  },
+  {
+    "id": "island",
+    "version": "0.7.0",
+    "source": "Original image_gen Chinese island settlement and crags atlas, 2026-12-13",
+    "license": "Original generated design",
+    "status": "temporary",
+    "path": "assets/island.png",
+    "manifest": "src/data/islandArt.ts"
   }
 ]

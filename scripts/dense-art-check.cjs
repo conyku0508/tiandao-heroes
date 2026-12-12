@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']});try{
  const p=await b.newPage({viewport:{width:1440,height:900}});const errors=[],missing=[];p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)missing.push(r.url());});
- await p.goto('http://127.0.0.1:5173/tiandao-heroes/?test&canvas');await p.waitForFunction(()=>window.__game?.scene.marker);await p.click('#start');
+ await p.goto('http://127.0.0.1:5173/tiandao-heroes/?test&canvas&legacy4');await p.waitForFunction(()=>window.__game?.scene.marker);await p.click('#start');
  const state=await p.evaluate(()=>{const {world:w,scene:s}=window.__game;return {version:w.state.mapVersion,homes:w.state.buildings.filter(b=>b.kind==='housing').length,bridges:s.objects.filter(o=>o.texture?.key==='village-bridge').length,water:w.tile(25,32).kind,newArt:s.placementKey('headquarters',25,23),heroKeys:s.heroes.map(h=>h.texture.key)};});
  assert.equal(state.version,4);assert.ok(state.homes>=10);assert.equal(state.bridges,3);assert.equal(state.water,'river');assert.equal(state.newArt,'village-headquarters');assert.deepEqual(state.heroKeys,Array.from({length:8},(_,i)=>'dense-hero-'+i));
  const buildingPoint=await p.evaluate(()=>{const s=window.__game.scene,o=s.objects.find(o=>o.texture?.key==='village-headquarters'),c=s.cameras.main,left=c.getWorldPoint(0,0);return {x:(o.x-left.x)*c.zoom,y:(o.y-70-left.y)*c.zoom};});await p.mouse.click(buildingPoint.x,buildingPoint.y);assert.ok((await p.locator('#panel h2').textContent()).includes('聚義堂'));await p.click('.close');

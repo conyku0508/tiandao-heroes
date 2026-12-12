@@ -18,3 +18,24 @@
 }
 .row canvas{width:32px;height:44px;object-fit:contain;image-rendering:pixelated;flex:none}
 .hero-portrait{display:block;width:64px;height:88px;margin:0 auto;image-rendering:pixelated}
+
+/* Lake island HUD */
+#toolbar,header,footer,#minimap-window .window-title{
+ background:linear-gradient(#253042,#111724);
+ color:#f6e8cb;border-color:#b59761;
+}
+#toolbar button{border-right-color:#776144;color:#f6e8cb}
+#toolbar button:hover,#speeds button.active{background:#674725;color:#ffdf8c;border-color:#efcb78}
+#resources label,#date,.journal p:first-child,.brand{color:#ebcf90}
+#resources strong,.journal p{color:#fff4de}
+.journal>span,.seal{background:#332b24;color:#f3d696;border:1px solid #ac8750}
+#speeds button,.map-tools button,#collapse,#minimap-toggle{
+ background:linear-gradient(#30394b,#18202c);color:#f5ddae;border-color:#ab8a55;
+}
+#minimap-window{background:#181f28;border-color:#b59761}
+#events span,#events small{color:#d1bf99}
+@media(max-height:500px){
+ #panel:has(#placement) > p:first-of-type{display:none}
+ #placement h3,#placement p{margin:4px 0}
+ #placement{margin-bottom:8px}
+}
