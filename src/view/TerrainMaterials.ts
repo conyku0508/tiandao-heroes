@@ -7,7 +7,7 @@ export function makeTerrainMaterials(ctx:CanvasRenderingContext2D){
   hill:['#718346','#6a7a43','#849051','#5e723b','#8b9455'],
   rock:['#777d69','#646f60','#8e9278','#a0a085','#535e52'],
   road:['#b4a27d','#a89875','#c0ae89','#978b6b','#c7b48e'],
-  river:['#268caa','#247ca0','#419bac','#64c4d5','#247589']
+  river:['#216b91','#1a5d84','#2a82a0','#64b0c7','#247589']
  };
  for(const [kind,palette] of Object.entries(palettes)){
   const tile=document.createElement('canvas');tile.width=64;tile.height=64;const d=tile.getContext('2d')!;

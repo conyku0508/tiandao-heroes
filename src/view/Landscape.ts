@@ -5,7 +5,7 @@ type Context = CanvasRenderingContext2D;
 
 // Paint into the cached terrain only. A coordinate seed keeps save/load identical.
 export function finishSurface(c:Context,t:Tile,points:Point[],tile:(x:number,y:number)=>Tile){
- let seed=1+t.x+64*t.y;
+ let seed=Math.imul(1+t.x+64*t.y,0x9e3779b1);
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  const [top,right,bottom,left]=points;
  if(t.kind==='plain'||t.kind==='hill'){
