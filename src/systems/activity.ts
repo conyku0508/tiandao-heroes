@@ -15,7 +15,7 @@ const work:Record<BuildingKind,Activity>={
  barracks:'forge','training-ground':'train',road:'clear',bridge:'build',fence:'build'
 };
 export function activity(world:World,h:Hero):Activity{
- if(world.tile(h.x,h.y).kind==='river'&&!world.at(h.x,h.y))return 'boat';
+ if((h.path.length||h.target===null)&&world.tile(h.x,h.y).kind==='river'&&!world.at(h.x,h.y))return 'boat';
  if(h.path.length)return 'walk';
  if(h.status==='休息')return 'idle';
  if(h.field)return h.field.kind==='clear'?'clear':h.field.progress<72?'hunt':'fight';

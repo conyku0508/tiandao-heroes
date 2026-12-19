@@ -1,0 +1,116 @@
+#app{height:100dvh}
+#panel[data-page=heroes]{width:min(464px,87vw)}
+.worklist{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#panel .worklist .row{gap:4px;position:relative}
+#panel .worklist .row label{min-width:0;white-space:nowrap}
+#panel .worklist .row input{margin:2px;flex-shrink:0}
+#panel .worklist button{font-weight:bold;font-size:14px}
+#panel .worklist small{display:block;font-size:11px}
+.worklist br{display:none}
+.paging,.sound-tabs{display:flex;align-items:center;gap:4px;margin-top:5px}
+.paging button,.sound-tabs button,.sound-grid button,#panel .orders button{padding:0;min-width:44px;min-height:44px;font-size:14px;margin:0}
+.paging span{white-space:nowrap;font:13px system-ui}
+#panel .paging #assign-workers{box-shadow:none;position:static;flex:1}
+.sound-tabs button{flex:1;font-size:13px}
+#panel[data-page=sound]{width:min(369px,72vw)}
+.sound-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:5px}
+.sound-grid button{font-size:13px}
+.sound-grid button b{color:#794130}
+.sound-grid button[aria-pressed=true]{background:#ecf4fa}
+.sound-grid button[aria-pressed=true] b{background:#214a70;color:white;padding:2px 4px}
+#panel .orders .danger{color:#962d18}
+@media(max-width:790px){#toolbar button{padding:0;min-width:44px;flex:1}}
+@media(max-height:500px){
+ #toolbar button{flex:1 1 0;min-width:0}
+ #speeds button{width:44px}
+ #panel:not(.placing){right:max(4px,env(safe-area-inset-right));padding:3px 8px 5px}
+ #panel:not(.placing) h2{height:44px;line-height:44px;padding:0 48px 0 8px;margin:0 -5px 3px}
+ #panel:not(.placing) .close{position:absolute;top:3px;right:8px;margin-right:-5px}
+ #panel[data-page=heroes]>p,#panel[data-page=build]:not(.placing)>p,#panel[data-page=building] .muted{display:none}
+ #panel .worklist .row{padding:1px 0;min-height:48px}
+ #panel .worklist .row canvas{width:38px;height:38px}
+ #panel .worklist .row button{line-height:18px;min-height:22px!important}
+ #panel .worklist .row input{width:32px;height:32px}
+ #panel[data-page=build]:not(.placing){width:min(360px,64vw)}
+ #panel .grid{grid-template-columns:repeat(3,1fr);gap:3px;margin:0}
+ #panel .grid .card{padding:1px 2px;min-height:44px;align-items:center;justify-content:center;gap:1px;font-size:14px}
+ #panel .grid small{font-size:11px;white-space:nowrap}
+ #panel[data-page=building]{width:min(336px,55vw)}
+ #panel:has(.building-preview) p{line-height:16px;margin:2px 0}
+ #panel[data-page=building] .tag{float:right;font-size:11px;line-height:15px;padding:0}
+ #panel #building-live{line-height:17px;font-size:12px}
+ #panel[data-page=building] .orders{margin-top:3px}
+ #panel:has(.profile) .orders{gap:3px}
+ #panel:has(.profile) .duty{padding-top:1px;border:0;line-height:16px}
+ #panel .profile b{font-size:16px}
+ #panel .profile .skill{line-height:16px;margin:1px 0}
+ .classic #panel .virtues{font-size:13px;line-height:16px}
+ #panel:has(.profile) .profile{grid-template-columns:clamp(74px,calc(100dvh - 240px),103px) 1fr}
+ #panel .profile small{font-size:12px}
+ #app:has(#panel:not([hidden])) #notice{left:4px;max-width:36vw;transform:none;pointer-events:none}
+ #welcome{padding-block:2px}
+ #welcome button{padding:1px 2px}
+ #welcome #leaders button{max-width:clamp(48px,calc(100dvh - 266px),102px);font-size:13px;line-height:16px}
+ #leaders i{margin-bottom:1px}
+ #biography,#welcome #biography p,.seven span,.seven strong{font-size:12px}
+ #periods button{font-size:13px}
+ #biography .seven{margin:2px 0;padding:2px 0}
+ #panel:has(.report-tabs){width:min(460px,74vw)}
+ #panel .report-body .row{padding:1px 0;font-size:12px;min-height:21px}
+ .report-body:has(#tax-down),.terrain-legend{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+ .report-body .orders,.report-body p{grid-column:1/-1}
+ #panel .report-body p{line-height:1.4;margin:4px 0}
+ .terrain-legend>div{padding:1px}
+}
+@media(max-height:336px){
+ #panel:has(.profile) .profile{grid-template-columns:76px 1fr}
+ #panel:has(.profile) .skill{line-height:14px;margin:0}
+ #panel .profile b{font-size:14px}
+ #panel:has(.profile) .duty{margin:1px 0}
+ .classic #panel .virtues{padding:1px}
+ #opening .caption{line-height:18px;padding:0 6px}
+ #periods,#leaders,#opening .actions,#biography{margin:2px}
+ #welcome #biography p{line-height:15px}
+ #leaders{padding:1px}
+}
+@media(max-height:307px){
+ #welcome #leaders button{display:flex;flex-direction:column;align-items:center;max-width:58px}
+ #leaders i{width:35px}
+ #panel:not(.placing){top:calc(46px + env(safe-area-inset-top));max-height:calc(100% - 49px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ .map-tools button{min-height:40px}
+}
+#placement:empty{display:none}
+.report-pages{position:absolute;top:4px;right:60px;color:white;font:13px/44px system-ui}
+.report-pages button{min-height:44px;min-width:44px;padding:0;font-size:18px}
+#panel:has(.report-tabs) h2{min-height:44px;line-height:44px;padding-block:0;font-size:15px}
+#panel:has(.report-tabs) .close{height:44px}
+@media(max-height:500px){
+ #panel:is([data-page=help],[data-page=load]){width:min(410px,75vw)}
+ #panel:is([data-page=help],[data-page=load]) p{margin:4px 0;line-height:1.45}
+ #panel:not([hidden]):has(.report-tabs){width:min(490px,87vw)}
+ #panel .report-body:is([data-sheet="2"],[data-sheet="4"]){display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+ #panel .report-body .row{white-space:nowrap;min-height:21px;gap:2px}
+ #panel .report-body>*{flex-shrink:0}
+ .report-body .ledger-head,.report-body[data-sheet="2"] .row:nth-child(3){grid-column:1/-1}
+ .report-body .ledger-head{padding:2px 4px}
+ .report-body p{margin:2px 0!important}
+ .ledger-row{font-size:12px;gap:4px;padding:2px}
+ .ledger-row b{width:auto}
+ .report-body ol{margin:0}
+ #panel:has(.report-tabs) .report-tabs{flex-shrink:0}
+}
+@media(max-height:355px){
+ #panel:not([hidden]):has(.report-tabs){top:calc(46px + env(safe-area-inset-top));max-height:calc(100% - 49px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ #panel .report-body .row{padding:0;min-height:19px}
+ .report-body .terrain-legend>div{padding:0}
+ #panel .report-body p{line-height:1.25}
+}
+@media(max-height:355px){
+ .terrain-legend{grid-template-columns:repeat(3,1fr)}
+ .terrain-legend>div{font-size:12px;gap:4px}
+ .terrain-legend b{width:51px}
+ #panel .report-body .ledger-head{padding:0 3px;font-size:12px}
+}
+@media(max-height:307px){
+ #panel .report-body p{font-size:11px}
+}

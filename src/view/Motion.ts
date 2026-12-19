@@ -1,0 +1,124 @@
+import type {Activity} from '../systems/activity';
+
+// One reusable double-resolution surface per actor, independent of the length
+// of a campaign, number of jobs or map size. Feet are anchored at (32,52).
+const ink='#301f23',brass='#ffc960',skin='#f2ad73',steel='#d2edf1';
+const coats=['#bd6d28','#384972','#76513e','#9d3630','#31446a','#c78832','#2f635f','#765596','#484678','#a33129','#794627','#994534','#275e50','#a12626','#395080','#49567a'];
+export class Motion {
+ private stamps:string[]=[];
+ draw(scene:Phaser.Scene,id:number,base:string,job:Activity,frame:number){
+  const key='actor-'+id,stamp=base+job+frame;
+  if(this.stamps[id]===stamp)return key;
+  const tex=scene.textures.exists(key)?scene.textures.get(key) as Phaser.Textures.CanvasTexture:scene.textures.createCanvas(key,208,120)!;
+  const c=tex.getContext();
+  c.clearRect(0,0,208,120);c.save();c.scale(2,2);c.translate(32,52);
+  const image=scene.textures.get(base).getSourceImage() as HTMLCanvasElement;
+  const coat=coats[Number(base.match(/\d+$/)?.[0])%16]||coats[2];
+  const a=frame*Math.PI/6,s=Math.sin(a),v=Math.cos(a),hit=(1-v)*.5;
+  const walk=job==='walk',idle=job==='idle',dig=job==='farm'||job==='clear',strike=job==='build'||job==='forge';
+  const bow=job==='hunt',slash=job==='fight'||job==='train';
+  c.lineCap='round';c.lineJoin='round';
+  function line(color:string,w:number,x:number,y:number,...points:number[]){
+   c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y);
+   for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+   c.stroke();
+  }
+  function oval(x:number,y:number,w:number,h:number,color:string,border=ink){
+   c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fillStyle=color;c.fill();
+   c.strokeStyle=border;c.lineWidth=1;c.stroke();
+  }
+  const shaft=(x:number,y:number,u:number,w:number)=>{
+   line(ink,3,x,y,u,w);line('#d3924a',1.4,x,y,u,w);
+  };
+  const bob=walk?-2*Math.abs(v):dig||strike||slash?hit*3:-1.5*hit;
+  const lean=dig||strike||slash?hit*4:walk?2:s*.8;
+  oval(0,-1,14,3,'#21191b66','#0000');
+  for(const side of [-1,1]){
+   const foot=side*(5+s*(walk?8:idle?1.6:1)),lift=Math.max(0,side*v)*(walk?5:idle?2:1);
+   const knee=side*4+lift;
+   line(ink,6,side*3,-12+bob,knee,-7-lift,foot,-3-lift,foot+2,-2-lift);
+   line('#84614b',3,side*3,-12+bob,knee,-7-lift,foot,-4-lift);
+   line(steel,1,foot-1,-2-lift,foot+4,-2-lift);
+  }
+  // Retain each officer's original head, shoulders and embroidered tunic.
+  c.save();c.translate(lean,bob);
+  c.beginPath();c.moveTo(-22,-44);c.lineTo(22,-44);c.lineTo(22,-22);
+  c.lineTo(8,-20);c.lineTo(7,-14);c.lineTo(10,-9);c.lineTo(0,-7);
+  c.lineTo(-11,-9);c.lineTo(-8,-20);c.lineTo(-22,-23);c.closePath();c.clip();
+  const w=42*image.width/image.height;
+  c.drawImage(image,-w/2,-42,w,42);c.restore();
+  function arm(side:number,x:number,y:number){
+   const sx=lean+side*6,sy=bob-19,ex=(sx+x)*.5+side*2,ey=(sy+y)*.5+2;
+   line(ink,7,sx,sy,ex,ey,x,y);line(coat,5.2,sx,sy,ex,ey,x,y);
+   line(brass,1.2,ex-1,ey-1,ex+1,ey+1);
+   oval(x,y,2.4,2.2,skin);
+  }
+  let x=10+lean,y=-12+bob;
+  if(walk||idle){x+=s*(walk?8:3);y-=Math.abs(s)*3;}
+  if(strike||dig||slash){
+   x=11+8*hit;y=-25+14*hit;
+   const angle=-1.94+hit*(slash?2.28:2.5);
+   const u=x+13*Math.cos(angle),z=y+13*Math.sin(angle);
+   if(job==='forge'){
+    line(ink,6,23,-3,35,-3);line('#56576b',5,29,-3,29,-9);
+    line(ink,5,20,-8,38,-8);line('#ff9040',2,23,-10,36,-10);
+   }else if(job==='build'){
+    for(let j=0;j<2;j++)shaft(19+j*3,-2-j*3,37+j*3,-2-j*3);
+   }else if(dig){
+    for(let j=0;j<4;j++){
+     oval(20+j*5,-2,4,2,'#8e5a36');
+     if(job==='farm')line('#d8ec67',1.6,18+j*5,-6,20+j*5,-3,21+j*5,-7);
+    }
+   }
+   c.save();c.translate(x,y);c.rotate(angle);shaft(-6,0,13,0);
+   if(slash){
+    line(ink,5,4,0,20,0,24,-2);line(steel,3,4,0,20,0,24,-2);line(brass,2,4,-4,4,4);
+   }else{
+    line(ink,6,13,-4,13,4);line(dig?steel:'#b9a19a',4,13,-4,13,4);
+    line('#fff1cc',1,12,-4,12,3);
+   }
+   c.restore();
+   if(hit>.72)for(let j=0;j<5;j++){
+    const dx=j*3-5;line(dig?'#795432':'#fff5a0',1.8,u+dx,z-4-j%3,u+dx*1.6,z-7-j%3*3);
+   }
+  }else if(job==='fish'){
+   const u=33+7*s,z=-32+v*8;
+   shaft(6,-10,u,z);line('#f6faff',.9,u,z,44,-6+v*5);
+   oval(44,-6+v*5,2,2,'#fa5238');
+   oval(44,-1,6+4*hit,2,'#479eba99','#e0ffff');
+   if(v<-.25){oval(43,-8+v*5,4,2,steel);line(steel,2,46,-8+v*5,48,-11+v*5);}
+  }else if(bow){
+   x=17;y=-17;
+   line(ink,3,17,-27,21,-22,22,-17,21,-12,17,-7);
+   line(brass,1.7,17,-27,21,-22,22,-17,21,-12,17,-7);
+   const draw=frame<6?16-frame*2:18;
+   line(steel,.9,17,-27,draw,y,17,-7);
+   const arrow=frame<6?draw:17+(frame-6)*5;
+   line('#ffedb8',1.6,arrow,y,arrow+18,y,arrow+15,y-2);
+  }else if(job==='drink'){
+   x=12-hit*8;y=-12-hit*11;
+   oval(20,-6,5,6,'#a75231');line(ink,3,18,-12,22,-12);line(brass,2,18,-6,22,-6);
+   oval(x,y-3,4,3,steel);line(ink,1.5,x-4,y-5,x+4,y-5);
+  }else if(job==='trade'){
+   x+=hit*6;y-=hit*6;
+   for(let i=0;i<3;i++)oval(19+i*4,-3,3,3,'#ec833c');
+   line('#77422d',4,15,-2,31,-2);
+   oval(x+3,y-5-12*Math.abs(s),3.6,3.6,brass);oval(x+3,y-5-12*Math.abs(s),.8,.8,ink);
+  }else if(job==='write'){
+   x=12+3*s;
+   line(ink,9,7,-7,24,-7);line('#f9e8b6',7,7,-7,24,-7);
+   line(ink,1.6,x+2,-21,x,-7);line(ink,1,11,-7,14,-7);
+  }
+  if(job==='fight'||bow){
+   c.save();c.translate((bow?50:38)+4*s,-7-2*Math.abs(v));
+   oval(0,0,10,6,'#533228');oval(-7,0,5,5,'#83503b');
+   line(ink,3,-5,2,-5+s*3,6);line(ink,3,5,3,5-s*3,6);
+   line(ink,3,-8,-3,-8,-7);line('#ffdc7c',1.3,-10,-1,-9,-1);
+   line(steel,1.7,-10,3,-14,2,-15,0);c.restore();
+  }
+  arm(1,x,y);
+  arm(-1,bow?frame<6?14-frame*2:12:dig||strike||slash?x-6:-10+lean-s*(walk?8:3),bow?-17:dig||strike||slash?y+3:-12+bob-2*Math.abs(s));
+  c.restore();tex.refresh();this.stamps[id]=stamp;
+  return key;
+ }
+}

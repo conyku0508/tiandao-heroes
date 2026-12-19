@@ -1,3 +1,5 @@
+import {Motion} from './Motion';
+import {activity,type Activity} from '../systems/activity';
 import {openingImages,legacyImages} from '../services/art';
 import {paintMarsh,villageArt,marshKey,baseOffset} from './Marsh';
 export const density=Math.min(2,Math.max(1,window.devicePixelRatio||1));
@@ -21,9 +23,13 @@ export class FortressScene extends Phaser.Scene {
  private snowy=false;
  get zoom(){return this.cameras.main.zoom/density;}
  get marsh(){return this.world.state.mapVersion===6;}
+ private motion=new Motion();
+ private cleared=0;
+ private cues:string[]=[];
+ onBeat: (job:Activity)=>void=()=>{};
  private cast:World|null=null;
  refreshParty(){
-  this.cast=this.world;
+  this.cast=this.world;this.cues=[];this.elapsed=0;
   this.heroes.forEach(sprite=>sprite.destroy());
   this.heroes=this.world.state.heroes.map(h=>{
    const sprite=this.add.image(0,0,this.heroTexture(h.id)).setOrigin(.5,1).setInteractive({pixelPerfect:true,alphaTolerance:40});
@@ -105,7 +111,7 @@ export class FortressScene extends Phaser.Scene {
  for(const t of this.world.tiles){const point=project(t.x,t.y,t.z);if(Math.abs(v.x-point.x)/32+Math.abs(v.y-point.y-16)/16<=1&&(!best||t.x+t.y>best.x+best.y))best=t;}
  if(best){let hero:number|null=null;let distance=25;for(const h of this.world.state.heroes){const pos=project(h.x,h.y,this.world.tile(h.x,h.y).z);const dist=Math.hypot(v.x-pos.x,v.y-(pos.y+2));if(dist<distance){hero=h.id;distance=dist;}}this.selected={x:best.x,y:best.y};const scenery=this.world.state.mapVersion===4?sceneryAt(best.x,best.y):null;if(scenery&&scenery.key!=='plot'&&hero===null&&!this.preview)this.onScenery(scenery.name);else this.onSelect(best.x,best.y,hero);}});
  this.input.on('wheel',(_p:unknown,_o:unknown,_dx:number,dy:number)=>this.zoomAt(this.zoom*(dy>0?.9:1.1),this.input.activePointer.x,this.input.activePointer.y));this.ready();}
- refreshTerrain(){this.lastPreview="reset";this.selected=null;this.terrainObjects.forEach(o=>o.destroy());this.terrainObjects=[];if(this.textures.exists('ground'))this.textures.remove('ground');
+ refreshTerrain(){this.cleared=this.world.state.cleared?.length??0;this.lastPreview="reset";this.selected=null;this.terrainObjects.forEach(o=>o.destroy());this.terrainObjects=[];if(this.textures.exists('ground'))this.textures.remove('ground');
  this.gridLayer?.destroy();
  this.gridLayer=new SurveyGrid(this);
  // A read-only map need not retain CanvasTexture's extra 34 MiB pixel copy.
@@ -317,16 +323,18 @@ export class FortressScene extends Phaser.Scene {
  if(b.kind==='fence'||(b.kind==='bridge'&&!groupedBridge))image.setScale(.52);image.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',()=>this.pickSprite(b.x,b.y,null));this.objects.push(image);
  if(this.modern&&!['road','bridge','fence','housing'].includes(b.kind)){const label=this.add.text(image.x,image.y-5-image.displayHeight*.96,({headquarters:'聚義堂',farmland:'農田',market:'市場',tavern:'酒館',barracks:'軍營','training-ground':'演武場',fishery:'漁場'} as Record<string,string>)[b.kind]??'',{fontFamily:'serif',fontSize:'14px',backgroundColor:'#191817f5',color:'#eee5c9',padding:{x:5,y:2}}).setOrigin(.5).setDepth(800);this.objects.push(label);}
  if(b.progress<1){const text=this.add.text(p.x,p.y-55,Math.round(b.progress*100)+'%',{fontSize:'13px',backgroundColor:'#172c29',color:'#efdca7'}).setOrigin(.5).setDepth(900);this.objects.push(text);}}}
+ showForest=false;
  private drawBuildSites(){
   const {heroes,money,buildings}=this.world.state;
-  const key=this.preview?[this.preview,money,buildings.length,...heroes.map(h=>h.y*SIZE+h.x)].join('/'):'';
+  const key=this.showForest?'forests':this.preview?[this.preview,money,buildings.length,...heroes.map(h=>h.y*SIZE+h.x)].join('/'):'';
   if(this.lastPreview===key)return;
   this.lastPreview=key;
   this.plots.clear();
-  if(!this.preview)return;
+  if(!this.preview&&!this.showForest)return;
   this.plots.fillStyle(0x8ce89d,.23).lineStyle(.8,0xe1f3b8,.28);
   for(const {x,y,z} of this.world.tiles){
-   if(this.world.canBuild(this.preview,x,y))continue;
+   if(this.showForest?(this.world.tile(x,y).kind!=='forest'||this.world.at(x,y)):this.world.canBuild(this.preview!,x,y))continue;
+   if(this.showForest)this.plots.fillStyle(0xffdc54,.38).lineStyle(1.5,0xfff3b0,.95);
    const p=project(x,y,z);
    const diamond=[p,{x:p.x+32,y:p.y+16},{x:p.x,y:p.y+32},{x:p.x-32,y:p.y+16}];
    this.plots.fillPoints(diamond,true).strokePoints(diamond,true);
@@ -335,17 +343,39 @@ export class FortressScene extends Phaser.Scene {
  update(_time:number,delta:number){if(!this.marker)return;this.elapsed+=Math.min(delta,250)*this.speed;while(this.elapsed>=100){this.world.advance(1);this.elapsed-=100;}
  if(this.cast!==this.world)this.refreshParty();
  if(this.game.context instanceof CanvasRenderingContext2D)this.game.context.imageSmoothingQuality='medium';
- if(this.marsh&&this.snowy!==this.world.date?.winter){
+ if(this.cleared!==(this.world.state.cleared?.length??0)||(this.marsh&&this.snowy!==this.world.date?.winter)){
   const selected=this.selected;
   this.refreshTerrain();this.refreshBuildings();this.selected=selected;
  }
  for(const h of this.world.state.heroes){
   const t=this.world.tile(h.x,h.y),p=project(h.x,h.y,t.z),sprite=this.heroes[h.id];
-  const boat=t.kind==='river'&&!this.world.at(h.x,h.y);
-  const key=boat?'boat':this.heroTexture(h.id);
+  const job=activity(this.world,h),boat=job==='boat';
+  const tick=this.world.state.tick+this.elapsed/100;
+  const next=this.world.tiles[h.path[0]];
+  let left=false;
+  if(next&&this.world.walkable(next.x,next.y)){
+   const dest=project(next.x,next.y,next.z);
+   const slow=next.kind==='river'&&!this.world.at(next.x,next.y);
+   const fraction=slow?Math.max(0,tick%6-4)/2:tick%2/2;
+   left=dest.x<p.x;p.x+=(dest.x-p.x)*fraction;p.y+=(dest.y-p.y)*fraction;
+  }
+  const cycle=job==='walk'?6:job==='idle'?20:12;
+  const phase=(tick+h.id*3.7)/cycle;
+  const frame=Math.floor(phase%1*12);
+  const view=this.cameras.main.worldView;
+  if(p.x<view.left-90||p.x>view.right+90||p.y<view.top-90||p.y>view.bottom+90){sprite.setVisible(false);continue;}
+  sprite.setVisible(true);
+  const cue=job+Math.floor(phase+.5);
+  if(this.speed&&job!=='idle'&&this.cues[h.id]!==cue)this.onBeat(job);
+  this.cues[h.id]=cue;
+  const key=boat?'boat':this.motion.draw(this,h.id,this.heroTexture(h.id),job,frame);
   if(sprite.texture.key!==key)sprite.setTexture(key);
-  const scale=boat?1:this.marsh?(h.id===0?.32:key.startsWith('dense-')?.41:.27):this.world.state.mapVersion===5?Math.min(1.4,Math.max(1,1/this.zoom))/3:1/3;
-  sprite.setPosition(p.x,p.y+18).setScale(scale).setDepth(this.marsh?h.x+h.y+2.2:850+h.x+h.y);
+  const scale=boat?1:(this.marsh&&h.id!==0?.45:.52);
+  sprite.setOrigin(boat?.5:32/104,boat?1:52/60).setScale(scale)
+   .setPosition(p.x,p.y+18+(boat?2*Math.sin(phase*6.28):0))
+   .setDepth(this.marsh?h.x+h.y+2.2:850+h.x+h.y);
+  // Phaser flips around the texture centre. Mirror only symmetric boats.
+  sprite.setFlipX(boat&&left);
  }
  this.gridLayer.draw(this.grid&&!this.preview&&this.zoom>.58);
  this.drawBuildSites();
