@@ -1,3 +1,4 @@
+import {activity,sounds} from '../systems/activity';
 import {definitions} from '../data/rules';
 import type {World,Hero} from '../systems/world';
 import type {FortressScene} from './FortressScene';
@@ -42,11 +43,13 @@ export class Officers {
   for(const b of Array.from(this.roster.querySelectorAll('button'))){
    const id=Number(b.dataset.officer);
    b.classList.toggle('chosen',id===this.id);
-   b.classList.toggle('busy',world.state.heroes.some(a=>a.id===id&&a.target!==null));
+   b.classList.toggle('busy',world.state.heroes.some(a=>a.id===id&&(a.target!==null||!!a.field)));
   }
   const work=world.state.buildings.find(b=>b.id===h.target);
   for(const node of Array.from(document.querySelectorAll<HTMLElement>('.profile'))){
-   node.nextElementSibling!.textContent=h.status+(work?' · '+definitions[work.kind].name:'')+'　('+h.x+', '+h.y+')';
+   const job=activity(world,h);
+   const verb=job==='idle'||h.path.length?h.status:sounds[job];
+   node.nextElementSibling!.textContent=verb+(work?' · '+definitions[work.kind].name:'')+'　('+h.x+', '+h.y+')';
    node.querySelector<HTMLElement>('.skill:last-child u')!.style.width=h.stamina+'%';
    node.querySelector('.skill:last-child strong')!.textContent=String(Math.floor(h.stamina));
   }

@@ -19,6 +19,7 @@ export function production(world:World,b:Building){
 }
 export function buildingInfo(w:World,b:Building){
  const rows=['施工 '+Math.floor(b.progress*100)+'%　規模 '+b.scale.toFixed(2)+' / '+b.level*2];
+ if(b.kind==='barracks')rows.push('庫存兵器 '+(w.state.weapons??0)+' 件　鍛造 '+Math.floor((w.state.forgeTicks??0)*100/RULES.dayTicks)+'%');
  if(professions[b.kind]){
   rows.push('住民 '+b.residents+' / '+residentLimit+'　適職 '+professions[b.kind]);
   rows.push(bonusText(w,b.kind,b.x,b.y));
@@ -36,11 +37,27 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
  panel.querySelector('p')?.remove();
  panel.append(tabs,body);
  const counts=new Map<string,number>();
- for(const t of world.tiles)counts.set(t.kind,1+(counts.get(t.kind)||0));
- let page=0,previous='';
+
+ let page=0,previous='',part=0;
+ const nav=document.createElement('div');
+ nav.className='report-pages';
+ panel.append(nav);
+ function slice<T>(items:T[],count:number){
+  const pages=Math.ceil(items.length/count);
+  part=Math.max(0,Math.min(part,pages-1));
+  nav.hidden=pages<2;
+  const html='<button aria-label="上一頁" '+(part?'':'disabled')+'>‹</button> '+(part+1)+' / '+pages+' <button aria-label="下一頁" '+(part+1<pages?'':'disabled')+'>›</button>';
+  if(nav.dataset.content!==html){
+   nav.dataset.content=html;nav.innerHTML=html;
+   nav.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{part+=i?1:-1;render();});
+  }
+  return items.slice(part*count,part*count+count);
+ }
  const row=(name:string,value:string|number)=>'<div class="row">'+name+'<strong>'+value+'</strong></div>';
  function render(){
   const top=body.scrollTop;
+  body.dataset.sheet=String(page);
+  if(page!==2&&page!==3)nav.hidden=true;
   const day=populationDay(s);
   const assigned=settled(s);
   const homes=s.buildings.filter(b=>professions[b.kind]&&b.progress===1);
@@ -56,23 +73,25 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
     '<div class="orders"><button id="tax-down" data-tax="-5">減稅 5%</button><button id="tax-up" data-tax="5">加稅 5%</button></div>'+
     '<p>完工的耕地、漁場、市場、酒館各容納 1,000 人。超過 25% 稅率會降低民心。缺糧或住民無處安置時人口外流。</p>';
   }else if(page===1){
+   counts.clear();
+   for(const t of world.tiles)counts.set(t.kind,1+(counts.get(t.kind)||0));
    const colors=['#79994a','#345c3c','#888777','#368697','#aa9239','#bb9365'];
    content='<div class="terrain-legend">'+Object.entries(terrainNames).map(([k,label],i)=>{
     const count=counts.get(k)||0;
     const pct=100*count/world.tiles.length;
     return '<div>'+label+'<i><u style="width:'+pct+'%;background:'+colors[i]+'"></u></i><b>'+count+' 格</b></div>';
    }).join('')+'</div>'+row('全圖高度','0 – '+Math.max(...world.tiles.map(t=>t.z))+' 層')+
-   '<p>統計全圖原地貌，含設施下方地塊。可建設須另查占地及高差。點空地可查肥沃度，耕地採四格平均。漁場須近水，岩壁不可通行。</p>'+
+   '<p>統計目前地貌，含設施下方地塊。可建設須另查占地及高差。點空地可查肥沃度，耕地採四格平均。漁場須近水，岩壁不可通行。</p>'+
    '<div class="orders"><button data-site="farmland">找耕地</button><button data-site="fishery">找漁場</button></div>';
   }else if(page===2){
    const forecasts=homes.map(b=>production(world,b));
    const next=Math.min(...forecasts.map(p=>p.left));
    const totals=(grain:boolean)=>forecasts.filter(p=>p.left===next&&p.grain===grain).reduce((n,p)=>n+p.qty,0);
    content=row('主要設施',used+' / '+world.facilityLimit)+
-    row('已派工 ／ 好漢',s.heroes.filter(h=>h.target!==null).length+' / '+s.heroes.length)+
+    row('已派工 ／ 好漢',s.heroes.filter(h=>h.target!==null||h.field).length+' / '+s.heroes.length)+
     (homes.length?row(next+' 日後預估','糧 +'+totals(true)+'　金 +'+totals(false)):'')+
     '<div class="ledger-head">設施 · 點選定位<span>住民　派工　規模</span></div>'+
-    s.buildings.filter(b=>footprint(b.kind)===2).map(b=>{
+    slice(s.buildings.filter(b=>footprint(b.kind)===2),innerHeight<=500?2:5).map(b=>{
      const workers=s.heroes.filter(h=>h.target===b.id).length;
      return '<button class="ledger-row" data-id="'+b.id+'"><span>'+definitions[b.kind].name+' '+b.x+','+b.y+'</span><b>'+(professions[b.kind]?b.residents:'—')+'</b><b>'+workers+'</b><b>'+(b.progress<1?Math.floor(b.progress*100)+'%':b.scale.toFixed(2))+'</b></button>';
     }).join('')+'<p>在建顯示進度。收入以當前規模與稅率估算，實收依結算日狀態。</p>';
@@ -86,7 +105,7 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
   }else{
    // Logs originate in user-controlled save data.
    const list=document.createElement('ol');
-   for(const line of s.log){const li=document.createElement('li');li.textContent=line;list.append(li);}
+   for(const line of slice(s.log,innerHeight<=500?4:10)){const li=document.createElement('li');li.textContent=line;list.append(li);}
    content=list.outerHTML;
   }
   if(previous!==content){previous=content;body.innerHTML=content;body.scrollTop=top;}
@@ -94,7 +113,7 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
  (world.site?pages:pages.slice(0,4)).forEach((name,i)=>{
   const btn=document.createElement('button');btn.textContent=name;
   btn.onclick=()=>{
-   page=i;body.scrollTop=0;
+   page=i;part=0;body.scrollTop=0;
    Array.from(tabs.children).forEach((el,j)=>el.classList.toggle('active',j===i));
    render();
   };
