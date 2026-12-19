@@ -1,3 +1,5 @@
+import {density} from './view/FortressScene';
+import {chapterMenu} from './view/ChapterMenu';
 import {terrainNames,report,buildingInfo,bonusText} from './view/Report';
 import {project} from './view/FortressScene';
 import {addCommandIcons} from './view/CommandIcons';
@@ -6,13 +8,17 @@ import {drawHeroPortraits} from './view/HeroPortrait';
 import {Minimap} from './view/Minimap';
 import {FortressScene} from './view/FortressScene';
 import {World} from './systems/world';
-import {definitions,heroDefinitions,RULES,type BuildingKind} from './data/rules';
+import {definitions,RULES,type BuildingKind} from './data/rules';
 import {saveWorld,loadWorld} from './services/save';
 import {Officers,profile} from './view/Officers';
 import './style.css';
 import './commands.css';
+import './marsh.css';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
-let world=new World(undefined,import.meta.env.DEV&&new URLSearchParams(location.search).has('legacy4')?4:5),selectedBuilding:number|null=null,selectedHero:number|null=null,mode='',buildKind:BuildingKind|null=null,selectedWorkers=new Set<number>(),assigning=false,started=false,busy=false;
+const choice=chapterMenu($('welcome'),{period:1,leader:'晁蓋'});
+const debugParams=new URLSearchParams(location.search);
+const legacy=import.meta.env.DEV&&(debugParams.has('legacy4')||debugParams.has('legacy5'));
+let world=legacy?new World(undefined,debugParams.has('legacy4')?4:5):new World(undefined,5,{...choice}),selectedBuilding:number|null=null,selectedHero:number|null=null,mode='',buildKind:BuildingKind|null=null,selectedWorkers=new Set<number>(),assigning=false,started=false,busy=false;
 addCommandIcons();
 const scene=new FortressScene('fortress');scene.world=world;
 $<HTMLButtonElement>('start').disabled=true;$<HTMLButtonElement>('continue').disabled=true;let officers:Officers;
@@ -26,7 +32,8 @@ scene.ready=()=>{
  $<HTMLButtonElement>('start').disabled=false;$<HTMLButtonElement>('continue').disabled=false;};
 // Avoid lower-edge WebGL clipping observed on short landscape viewports.
 const compactScreen=Math.min(window.innerWidth,window.innerHeight)<=500;
-const game=new Phaser.Game({type:compactScreen||(import.meta.env.DEV&&new URLSearchParams(location.search).has('canvas'))?Phaser.CANVAS:Phaser.AUTO,parent:'game',fps:{target:30,forceSetTimeOut:true},pixelArt:true,antialias:false,scale:{mode:Phaser.Scale.RESIZE,width:window.innerWidth,height:window.innerHeight},scene:[scene],input:{activePointers:3}});
+const game=new Phaser.Game({type:compactScreen||(import.meta.env.DEV&&new URLSearchParams(location.search).has('canvas'))?Phaser.CANVAS:Phaser.AUTO,parent:'game',fps:{target:30,forceSetTimeOut:true},pixelArt:false,antialias:true,scale:{mode:Phaser.Scale.NONE,zoom:1/density,width:Math.round(innerWidth*density),height:Math.round(innerHeight*density)},scene:[scene],input:{activePointers:3}});
+window.addEventListener('resize',()=>game.scale.resize(Math.round(innerWidth*density),Math.round(innerHeight*density)));
 const minimap=new Minimap($<HTMLCanvasElement>('minimap'),scene);
 $('minimap-toggle').onclick=()=>{$('minimap-window').classList.toggle('collapsed');};
 const panel=$('panel');let toastTimer=0;
@@ -47,7 +54,7 @@ function selectTarget(ids:number[]){
  cancel.textContent='請點選工作設施　·　取消 ×';
 }
 cancel.onclick=()=>{close();};
-$('grid').onclick=()=>{scene.grid=!scene.grid;if(scene.grid&&scene.cameras.main.zoom<=.58)scene.zoomAt(.75);$('grid').setAttribute('aria-pressed',String(scene.grid));};
+$('grid').onclick=()=>{scene.grid=!scene.grid;if(scene.grid&&scene.zoom<=.58)scene.zoomAt(.75);$('grid').setAttribute('aria-pressed',String(scene.grid));};
 $('fold').onclick=()=>{
  const folded=$('officer').classList.toggle('folded');
  $('fold').textContent=folded?'＋':'−';
@@ -56,18 +63,18 @@ $('dispatch').onclick=()=>selectTarget([officers.id]);
 $('locate').onclick=()=>scene.focusOfficer(officers.id);
 $('rest').onclick=()=>{world.rest(officers.id);officers.update(world);};
 $('zoom-level').onclick=()=>{
- const zoom=scene.cameras.main.zoom;
+ const zoom=scene.zoom;
  scene.zoomAt([.35,.5,.75,1,1.5].find(n=>n>zoom+.01)??.35);
 };
 function close(){clearOrder();panel.hidden=true;mode='';}
 function heading(title:string,subtitle:string){panel.hidden=false;panel.classList.remove('placing');panel.scrollTop=0;panel.innerHTML=`<button class="close" aria-label="關閉面板">×</button><h2>${title}</h2><p>${subtitle}</p>`;panel.querySelector('.close')!.addEventListener('click',close);}
-function openBuild(){mode='build';assigning=false;heading(buildKind?definitions[buildKind].name:selectedWorkers.size?'由'+heroDefinitions[officers.id].name+'營建':'營建山寨','綠格可選，金框可建，紅框請另選位置。');panel.insertAdjacentHTML('beforeend',`<div id="placement"></div><div class="grid">${(Object.keys(definitions) as BuildingKind[]).filter(k=>!['headquarters','housing'].includes(k)).map(k=>`<button class="card ${buildKind===k?'active':''}" data-kind="${k}">${definitions[k].name}<small>金 ${definitions[k].cost} · 約 ${definitions[k].days} 日</small></button>`).join('')}</div><p class="muted">住民分配至完工的生產設施。施工速度依人數與能力變動。</p>`);
+function openBuild(){mode='build';assigning=false;heading(buildKind?definitions[buildKind].name:selectedWorkers.size?'由'+world.people[officers.id].name+'營建':'營建山寨','綠格可選，金框可建，紅框請另選位置。');panel.insertAdjacentHTML('beforeend',`<div id="placement"></div><div class="grid">${(Object.keys(definitions) as BuildingKind[]).filter(k=>!['headquarters','housing'].includes(k)).map(k=>`<button class="card ${buildKind===k?'active':''}" data-kind="${k}">${definitions[k].name}<small>金 ${definitions[k].cost} · 約 ${definitions[k].days} 日</small></button>`).join('')}</div><p class="muted">住民分配至完工的生產設施。施工速度依人數與能力變動。</p>`);
  panel.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(b=>b.onclick=()=>{buildKind=b.dataset.kind as BuildingKind;scene.preview=buildKind;openBuild();panel.classList.add('placing');});renderPlacement();}
 function renderPlacement(){const el=$('placement');if(!el||!buildKind)return;const p=scene.selected;if(!p){el.innerHTML='<p>'+definitions[buildKind].name+'　·　點選綠格預覽</p>';return;}const error=world.canBuild(buildKind,p.x,p.y);el.innerHTML=`<h3>${definitions[buildKind].name} · ${p.x}, ${p.y}</h3><p>${error||(bonusText(world,buildKind,p.x,p.y)||'可建造')+' · 金 '+definitions[buildKind].cost}</p><button id="confirm-build" class="primary wide" ${error?'disabled':''}>確認建造</button>`;$('confirm-build').onclick=()=>{const err=world.build(buildKind!,p.x,p.y);if(err){renderPlacement();return;}selectedBuilding=world.state.nextId-1;
  const msg=selectedWorkers.size?(world.assign([...selectedWorkers],selectedBuilding)??'已派遣好漢，開始計時後動工'):'建造規劃完成，請指派好漢';
  scene.refreshBuildings();clearOrder();openBuilding();toast(msg);};}
 function openHeroes(){mode='heroes';buildKind=null;scene.preview=null;heading(assigning?'選擇施工／工作好漢':'山寨好漢',assigning?'可選多位，再確認派往此設施。':'選取查看資料；勾選多位後可在地圖上指定建築。');
- panel.insertAdjacentHTML('beforeend',world.state.heroes.map(h=>`<div class="row"><canvas width="72" height="72" data-portrait="${h.id}" aria-label="${heroDefinitions[h.id].name}"></canvas><label><button data-hero="${h.id}" style="border:0;background:none;padding:0;min-height:24px">${heroDefinitions[h.id].name}</button><br><small>${heroDefinitions[h.id].profession} · ${h.status}</small></label><input type="checkbox" aria-label="選取${heroDefinitions[h.id].name}" data-worker="${h.id}" ${selectedWorkers.has(h.id)?'checked':''}></div>`).join('')+`<button id="assign-workers" class="primary wide">${assigning?'確認派工':'選擇目標建築'}</button>`);
+ panel.insertAdjacentHTML('beforeend',world.state.heroes.map(h=>`<div class="row"><canvas width="72" height="72" data-portrait="${h.id}" aria-label="${world.people[h.id].name}"></canvas><label><button data-hero="${h.id}" style="border:0;background:none;padding:0;min-height:24px">${world.people[h.id].name}</button><br><small>${world.people[h.id].profession} · ${h.status}</small></label><input type="checkbox" aria-label="選取${world.people[h.id].name}" data-worker="${h.id}" ${selectedWorkers.has(h.id)?'checked':''}></div>`).join('')+`<button id="assign-workers" class="primary wide">${assigning?'確認派工':'選擇目標建築'}</button>`);
  drawHeroPortraits(panel,scene);
  panel.querySelectorAll<HTMLInputElement>('[data-worker]').forEach(b=>b.onchange=()=>{b.checked?selectedWorkers.add(Number(b.dataset.worker)):selectedWorkers.delete(Number(b.dataset.worker));});panel.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach(b=>b.onclick=()=>{selectedHero=Number(b.dataset.hero);scene.focusOfficer(selectedHero);openHero();});
  $('assign-workers').onclick=()=>{if(!selectedWorkers.size){toast('請至少選取一位好漢');return;}if(assigning&&selectedBuilding!==null){const err=world.assign([...selectedWorkers],selectedBuilding);toast(err??'好漢已出發');assigning=false;openBuilding();}else{selectTarget([...selectedWorkers]);}};}
@@ -75,10 +82,10 @@ function openHero(){
  const h=world.state.heroes.find(h=>h.id===selectedHero);
  if(!h)return;
  clearOrder();mode='hero';officers.id=h.id;
- const d=heroDefinitions[h.id];
+ const d=world.people[h.id];
  heading(d.name,d.profession);
  panel.querySelector('p')!.remove();
- panel.querySelector('h2')!.textContent='好漢 · '+d.name;panel.insertAdjacentHTML('beforeend',profile(h)+
+ panel.querySelector('h2')!.textContent=(d.alias||'好漢')+' · '+d.name;panel.insertAdjacentHTML('beforeend',profile(h,world)+
   '<div class="orders"><button id="hero-assign" class="primary">派工</button><button id="hero-build">營建</button><button id="hero-rest">休息</button></div>');
  drawHeroPortraits(panel,scene);
  officers.update(world);
@@ -89,20 +96,20 @@ function openHero(){
  };
 }
 function openBuilding(){clearOrder();mode='building';const b=world.state.buildings.find(b=>b.id===selectedBuilding);if(!b){close();return;}const d=definitions[b.kind];heading(d.name,d.description);const picture=document.createElement('canvas');picture.className='building-preview';picture.width=280;picture.height=110;const pc=picture.getContext('2d')!;pc.imageSmoothingEnabled=false;pc.fillStyle='#88986d';pc.fillRect(0,0,280,110);const source=scene.textures.get(scene.placementKey(b.kind,b.x,b.y)).getSourceImage() as HTMLCanvasElement;const ratio=Math.min(108/source.width,108/source.height);pc.drawImage(source,(280-source.width*ratio)/2,110-source.height*ratio,source.width*ratio,source.height*ratio);panel.append(picture);const workers=world.state.heroes.filter(h=>h.target===b.id);
- panel.insertAdjacentHTML('beforeend',`<span class="tag">Lv${b.level} · ${b.x}, ${b.y}</span><div class="progress"><i style="width:${b.progress*100}%"></i></div><div id="building-live"></div><p>派工：${workers.map(h=>heroDefinitions[h.id].name).join('、')||'尚未指派'}</p><button id="building-assign" class="primary wide">指派好漢 · 支援多人</button>${b.kind!=='headquarters'?'<button id="demolish" class="danger wide">拆除建築…</button>':''}<p class="muted">目前規模上限 ${b.level*2}，升級功能保留後續。金錢不會由拆除返還。</p>`);
+ panel.insertAdjacentHTML('beforeend',`<span class="tag">Lv${b.level} · ${b.x}, ${b.y}</span><div class="progress"><i style="width:${b.progress*100}%"></i></div><div id="building-live"></div><p>派工：${workers.map(h=>world.people[h.id].name).join('、')||'尚未指派'}</p><button id="building-assign" class="primary wide">指派好漢 · 支援多人</button>${b.kind!=='headquarters'?'<button id="demolish" class="danger wide">拆除建築…</button>':''}<p class="muted">目前規模上限 ${b.level*2}，升級功能保留後續。金錢不會由拆除返還。</p>`);
  $('building-live').innerHTML=buildingInfo(world,b);
  $('building-assign').onclick=()=>{assigning=true;selectedWorkers=new Set(workers.map(h=>h.id));openHeroes();};if($('demolish'))$('demolish').onclick=()=>{const button=$('demolish');button.textContent='確定拆除（無法復原）';button.onclick=()=>{toast(world.demolish(b.id)??'已拆除建築');scene.refreshBuildings();close();};};}
 let refreshReport=()=>{};
 function overview(){
- mode='overview';heading('青嶺寨務 · 暫定規則','');
+ mode='overview';heading(world.title+' · 寨務','');
  refreshReport=report(panel,world,b=>{
   const p=project(b.x,b.y,world.tile(b.x,b.y).z);
   const c=scene.cameras.main;
-  c.centerOn(p.x+Math.min(150,c.width*.21)/c.zoom,p.y);
+  c.centerOn(p.x+Math.min(150*density,c.width*.21)/c.zoom,p.y);
   selectedBuilding=b.id;scene.selected={x:b.x,y:b.y};openBuilding();
  });
 }
-function help(){mode='help';heading('開寨指引','原創像素原型 · 所有平衡數值暫定');panel.insertAdjacentHTML('beforeend','<p>① 拖曳地圖；手機雙指、電腦滾輪縮放。<br>② 點地圖或下方頭像，選派工後點設施；選營建可直接派該人施工。<br>③ 營建 → 耕地 → 點空地 → 確認建造。<br>④ 在建築面板選「指派好漢」，勾選一位或多位。<br>⑤ 點上方1×開始時間，好漢抵達後施工。<br>⑥ 耕地每60日、漁場與商業每30日結算。<br>⑦ 點存檔；重新開啟後選讀取存檔。</p><p>時間：1×下24秒1日，2×下12秒1日，4×下6秒1日。為短測試將每季暫定30日、半年60日，並非原作曆法。暫停仍可下令。切到背景時自動暫停。</p><p>第一版未含升級、整地、徵兵、完整職業成長、招募、外交、世界地圖與戰鬥。美術尚待正式驗收。</p>');}
+function help(){mode='help';heading('開寨指引','水滸聚義 · 平衡數值暫定');panel.insertAdjacentHTML('beforeend','<p>新局每月暫定 10 日。十二月至二月為雪景。劇本只模擬單寨，流浪簡化為自行立寨。配角能力標示暫定，未收錄數值以「—」顯示。<br>① 拖曳地圖；手機雙指、電腦滾輪縮放。<br>② 點地圖或下方頭像，選派工後點設施；選營建可直接派該人施工。<br>③ 營建 → 耕地 → 點空地 → 確認建造。<br>④ 在建築面板選「指派好漢」，勾選一位或多位。<br>⑤ 點上方1×開始時間，好漢抵達後施工。<br>⑥ 耕地每60日、漁場與商業每30日結算。<br>⑦ 點存檔；重新開啟後選讀取存檔。</p><p>時間：1×下24秒1日，2×下12秒1日，4×下6秒1日。為短測試將每季暫定30日、半年60日，並非原作曆法。暫停仍可下令。切到背景時自動暫停。</p><p>第一版未含升級、整地、徵兵、完整職業成長、招募、外交、世界地圖與戰鬥。美術尚待正式驗收。</p>');}
 scene.onScenery=name=>{mode='scenery';heading(name,'山寨場景設施');panel.insertAdjacentHTML('beforeend','<p>寨牆會阻擋通行，寨門保留出入口。景觀倉儲院落占用土地；本版不提供產出、升級或拆除，避免將美術景觀誤作已實作的生產設施。</p>');};
 scene.onSelect=(x,y,hero)=>{if(buildKind){renderPlacement();panel.scrollTop=0;return;}const b=world.at(x,y);if(assigning&&selectedWorkers.size&&!b){toast('請選擇設施，或取消派工');return;}if(assigning&&selectedWorkers.size&&b){toast(world.assign([...selectedWorkers],b.id)??'好漢已出發');selectedBuilding=b.id;assigning=false;openBuilding();return;}if(hero!==null){selectedHero=hero;scene.focusOfficer(hero);openHero();}else if(b){selectedBuilding=b.id;openBuilding();}else{mode='tile';
  const t=world.tile(x,y);
@@ -112,18 +119,31 @@ scene.onSelect=(x,y,hero)=>{if(buildKind){renderPlacement();panel.scrollTop=0;re
  panel.insertAdjacentHTML('beforeend','<p>'+(choices.length?'可建設　'+choices.map(k=>definitions[k].name).join('、'):world.canBuild('farmland',x,y))+'</p><button id="tile-build" class="primary wide">在此營建</button>');
  $('tile-build').onclick=()=>{clearOrder();openBuild();};
 }};
-function enter(){started=true;$('welcome').hidden=true;setSpeed(0);}
-async function load(backup=false){if(busy)return;busy=true;try{const next=await loadWorld(backup);world=next;scene.world=world;scene.refreshTerrain();scene.refreshBuildings();scene.center();close();enter();toast(world.state.mapVersion===5?'進度已載入，時間暫停':'舊地圖已保留。環水主島請從新局開始。');}catch(e){toast((e as Error).message);}finally{busy=false;}}
-$('start').onclick=enter;$('continue').onclick=()=>load();
+function enter(){
+ $('site-name').textContent=world.title;
+ document.body.classList.toggle('classic',!!world.state.choice);
+ scene.grid=!!world.state.choice;
+ $('grid').setAttribute('aria-pressed',String(scene.grid));
+ officers.update(world);
+ started=true;$('welcome').hidden=true;setSpeed(0);}
+async function load(backup=false){if(busy)return;busy=true;try{const next=await loadWorld(backup);world=next;scene.world=world;scene.refreshTerrain();scene.refreshBuildings();scene.center();close();enter();toast((world.state.mapVersion??1)>=5?'進度已載入，時間暫停':'進度已載入，保留原有地圖與名單。');}catch(e){toast((e as Error).message);}finally{busy=false;}}
+$('start').onclick=()=>{
+ if(!legacy&&(world.state.choice?.period!==choice.period||world.state.choice?.leader!==choice.leader)){
+  world=new World(undefined,5,{...choice});scene.world=world;
+  scene.refreshTerrain();scene.refreshBuildings();scene.center();
+ }
+ enter();
+};$('continue').onclick=()=>load();
 $('toolbar').onclick=async e=>{const action=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;if(!action)return;close();if(action==='build'){scene.selected=null;openBuild();}if(action==='heroes'){assigning=false;openHeroes();}if(action==='overview')overview();if(action==='help')help();if(action==='save'&&!busy){busy=true;try{await saveWorld(world);toast('已儲存至此瀏覽器（IndexedDB）');}catch{toast('儲存失敗，請確認瀏覽器儲存權限');}finally{busy=false;}}if(action==='load'){heading('讀取進度','讀檔會取代目前尚未儲存的進度。');panel.insertAdjacentHTML('beforeend','<button id="confirm-load" class="primary wide">確認讀取</button>');$('confirm-load').onclick=()=>load();
  panel.insertAdjacentHTML('beforeend','<button id="backup" class="wide">從舊制備份重新轉換</button><p>首次讀取或覆蓋舊檔前，自動備份原始進度。重新轉換只替換畫面中的進度，按存檔才寫入。</p>');
  $('backup').onclick=()=>load(true);}};
-$('collapse').onclick=()=>document.querySelector('footer')!.classList.toggle('collapsed');$('zoom-in').onclick=()=>scene.zoomAt(scene.cameras.main.zoom*1.2);$('zoom-out').onclick=()=>scene.zoomAt(scene.cameras.main.zoom/1.2);$('center').onclick=()=>scene.center();
+$('collapse').onclick=()=>document.querySelector('footer')!.classList.toggle('collapsed');$('zoom-in').onclick=()=>scene.zoomAt(scene.zoom*1.2);$('zoom-out').onclick=()=>scene.zoomAt(scene.zoom/1.2);$('center').onclick=()=>scene.center();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setSpeed(0);});
 let lastVisual='';setInterval(()=>{if(scene.marker&&officers){
- officers.update(world);$('zoom-level').textContent=Math.round(scene.cameras.main.zoom*100)+'%';
+ officers.update(world);$('zoom-level').textContent=Math.round(scene.zoom*100)+'%';
  }
- const s=world.state,day=Math.floor(s.tick/RULES.dayTicks);$('resources').innerHTML=`<label>金錢<strong>${s.money.toLocaleString()}</strong></label><label>糧食<strong>${s.food.toLocaleString()}</strong></label><label>人口<strong>${s.population.toLocaleString()}</strong></label><label>民心<strong>${Math.floor(s.satisfaction)}</strong></label>`;$('date').innerHTML=`第 ${Math.floor(day/RULES.seasonDays)+1} 季　開寨 ${day+1} 日`;const events=$('events');events.replaceChildren();for(const [i,text] of s.log.slice(0,4).entries()){const row=document.createElement('p');if(i===0)row.id='event';const date=document.createElement('span');date.className='event-date';date.textContent=i===0?'最新':'先前';row.append(date,document.createTextNode(text));events.append(row);}if(scene.marker)minimap.draw();const signature=s.buildings.map(b=>`${b.id}:${Math.floor(b.progress*100)}`).join(',');if(signature!==lastVisual&&scene.marker){scene.refreshBuildings();lastVisual=signature;}if(mode==='build'&&buildKind&&scene.selected){
+ const s=world.state,day=Math.floor(s.tick/RULES.dayTicks);$('resources').innerHTML=`<label>金錢<strong>${s.money.toLocaleString()}</strong></label><label>糧食<strong>${s.food.toLocaleString()}</strong></label><label>人口<strong>${s.population.toLocaleString()}</strong></label><label>民心<strong>${Math.floor(s.satisfaction)}</strong></label>`;const current=world.date;
+ $('date').textContent=current?current.year+'年'+current.month+'月'+current.day+'日 · '+world.people[0].name:`第 ${Math.floor(day/RULES.seasonDays)+1} 季　開寨 ${day+1} 日`;const events=$('events');events.replaceChildren();for(const [i,text] of s.log.slice(0,4).entries()){const row=document.createElement('p');if(i===0)row.id='event';const date=document.createElement('span');date.className='event-date';date.textContent=i===0?'最新':'先前';row.append(date,document.createTextNode(text));events.append(row);}if(scene.marker)minimap.draw();const signature=s.buildings.map(b=>`${b.id}:${Math.floor(b.progress*100)}`).join(',');if(signature!==lastVisual&&scene.marker){scene.refreshBuildings();lastVisual=signature;}if(mode==='build'&&buildKind&&scene.selected){
  const {x,y}=scene.selected;
  const error=world.canBuild(buildKind,x,y);
  const btn=$<HTMLButtonElement>('confirm-build');
