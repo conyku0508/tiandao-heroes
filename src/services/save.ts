@@ -1,18 +1,23 @@
+import {opening,roster} from '../data/chapters';
 import {initializeResidents,acceptsResidents,residentLimit,settled} from '../systems/residents';
 import {World,type State} from '../systems/world';
-import {RULES,definitions,heroDefinitions,SIZE} from '../data/rules';
+import {RULES,definitions,SIZE} from '../data/rules';
 const finite=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 export function validateSave(value:unknown):State {
  if(!value||typeof value!=='object')throw Error('存檔格式錯誤');const s=structuredClone(value) as State;
  const legacy=s.ruleset==='prototype-1'||s.ruleset==='prototype-2';
  if(legacy&&s.version===1&&s.ruleset==='prototype-2')s.ruleset=RULES.version;
  if(s.version===1&&s.ruleset==='prototype-1'&&finite(s.tick)&&Number.isInteger(s.tick)){s.tick*=24;s.ruleset=RULES.version;}
- if(s.mapVersion!==undefined&&s.mapVersion!==1&&s.mapVersion!==2&&s.mapVersion!==3&&s.mapVersion!==4&&s.mapVersion!==5)throw Error('不支援的地圖版本，原存檔已保留');
+ if(s.mapVersion===6){
+  if(!s.choice||!Number.isInteger(s.choice.period)||!opening(s.choice))throw Error('劇本或首領存檔損毀');
+ }else if(s.choice!==undefined)throw Error('舊地圖無法套用劇本');
+ const people=roster(s.choice);
+ if(s.mapVersion!==6&&s.mapVersion!==undefined&&s.mapVersion!==1&&s.mapVersion!==2&&s.mapVersion!==3&&s.mapVersion!==4&&s.mapVersion!==5)throw Error('不支援的地圖版本，原存檔已保留');
  if(s.version!==1||s.ruleset!==RULES.version)throw Error('存檔版本不相容，原存檔已保留');
- if(!['tick','seed','money','food','population','satisfaction','tax','nextId'].every(k=>finite(s[k as keyof State]))||!Number.isInteger(s.tick)||!Array.isArray(s.buildings)||!Array.isArray(s.heroes)||s.heroes.length!==8||!Array.isArray(s.log)||!s.log.every(x=>typeof x==='string'))throw Error('存檔資料不完整');
+ if(!['tick','seed','money','food','population','satisfaction','tax','nextId'].every(k=>finite(s[k as keyof State]))||!Number.isInteger(s.tick)||!Array.isArray(s.buildings)||!Array.isArray(s.heroes)||s.heroes.length!==people.length||!Array.isArray(s.log)||!s.log.every(x=>typeof x==='string'))throw Error('存檔資料不完整');
  const position=(p:{x:number;y:number})=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE;
  if(s.buildings.length>4096||new Set(s.buildings.map(b=>b.id)).size!==s.buildings.length||!s.buildings.every(b=>Number.isInteger(b.id)&&b.id>0&&b.id<s.nextId&&b.kind in definitions&&position(b)&&finite(b.progress)&&b.progress<=1&&finite(b.scale)&&[1,2,3].includes(b.level)))throw Error('建築存檔損毀');
- if(new Set(s.heroes.map(h=>h.id)).size!==8||!s.heroes.every(h=>heroDefinitions[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=100&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
+ if(new Set(s.heroes.map(h=>h.id)).size!==people.length||!s.heroes.every((h,i)=>h.id===i&&people[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=people[h.id].health&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
  if(!Number.isSafeInteger(s.population))throw Error('人口資料損毀');
  if(legacy)initializeResidents(s);
  if(s.buildings.some(b=>!Number.isInteger(b.residents)||b.residents<0||b.residents>(acceptsResidents(b)?residentLimit:0))||settled(s)>s.population)throw Error('住民資料損毀');

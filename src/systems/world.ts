@@ -1,14 +1,17 @@
+import {marshTile,village} from '../data/maps/marsh';
+import {roster,opening,limits,calendar,type Choice,type Person} from '../data/chapters';
 import {acceptsResidents,initializeResidents,relocate,settleDay,residentLimit,professions} from './residents';
 import {ISLAND_START,ISLAND_HEROES,islandTile} from '../data/maps/island';
 import {denseFortressTile,STARTING_BUILDINGS,BRIDGE_GROUPS,sceneryAt} from '../data/maps/denseFortress';
 import {qinglingTile,qinglingNaturalTile} from '../data/maps/qingling';
-import {SIZE,RULES,definitions,heroDefinitions,type BuildingKind} from '../data/rules';
+import {SIZE,RULES,definitions,type BuildingKind} from '../data/rules';
 export type Tile={x:number;y:number;z:number;kind:'plain'|'forest'|'hill'|'river'|'rock'|'road'};
 export type Building={residents:number;id:number;kind:BuildingKind;x:number;y:number;progress:number;scale:number;level:1|2|3};
 export type Hero={id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
-export type State={version:1;mapVersion?:1|2|3|4|5;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
+export type State={version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
 export const index=(x:number,y:number)=>y*SIZE+x;
-export function generateMap(version:1|2|3|4|5=5):Tile[]{
+export function generateMap(version:1|2|3|4|5|6=5,highlands=false):Tile[]{
+ if(version===6)return Array.from({length:SIZE*SIZE},(_,i)=>marshTile(i%SIZE,Math.floor(i/SIZE),highlands));
  if(version===5)return Array.from({length:SIZE*SIZE},(_,i)=>islandTile(i%SIZE,Math.floor(i/SIZE)));
  if(version===4)return Array.from({length:SIZE*SIZE},(_,i)=>denseFortressTile(i%SIZE,Math.floor(i/SIZE)));
  if(version===3)return Array.from({length:SIZE*SIZE},(_,i)=>qinglingNaturalTile(i%SIZE,Math.floor(i/SIZE)));
@@ -24,7 +27,35 @@ export function generateMap(version:1|2|3|4|5=5):Tile[]{
 export const footprint=(kind:BuildingKind)=>['road','fence','bridge','housing'].includes(kind)?1:2;
 export class World {
  tiles:Tile[]; state:State;
- constructor(state?:State,start:4|5=5){this.tiles=generateMap(state?(state.mapVersion??1):start);this.state=state??{version:1,mapVersion:start,ruleset:RULES.version,tick:0,seed:108,money:2400,food:1600,population:240,satisfaction:82,tax:15,buildings:[],heroes:heroDefinitions.map((_,id)=>({id,x:26+(id%4),y:29+Math.floor(id/4),target:null,path:[],stamina:100,status:'待命'})),nextId:1,log:['青嶺寨初立。選一片空地，擴建耕地。']};
+ people:Person[];
+ get site(){return this.state.choice?opening(this.state.choice):undefined;}
+ get title(){return this.site?.base||this.site?.region||'青嶺寨';}
+ get facilityLimit(){return limits[this.title]??RULES.facilityLimit;}
+ get date(){return this.state.choice?calendar(this.state.choice,this.state.tick):undefined;}
+ constructor(state?:State,start:4|5=5,choice=state?.choice){
+ this.people=roster(choice);
+ const highlands=!!choice&&['少華山','二龍山','芒碣山'].includes(opening(choice)!.base);
+ const version=state?(state.mapVersion??1):choice?6:start;
+ this.tiles=generateMap(version,highlands);
+ this.state=state??{version:1,mapVersion:version,...(choice?{choice}:{}),ruleset:RULES.version,tick:0,seed:108,money:2400,food:1600,population:240,satisfaction:82,tax:15,buildings:[],heroes:this.people.map((d,id)=>({id,x:26+(id%4),y:29+Math.floor(id/4),target:null,path:[],stamina:d.health,status:'待命'})),nextId:1,log:['青嶺寨初立。選一片空地，擴建耕地。']};
+ if(!state&&choice){
+  const s=this.state;
+  if(choice.period===2&&choice.leader==='宋江'){s.money=10000;s.food=20000;}
+  s.log=[choice.leader+'率眾駐紮'+this.title+'。'];
+  for(const [kind,x,y] of village(highlands,choice.period===2)){
+   s.buildings.push({residents:0,id:s.nextId++,kind,x,y,progress:1,scale:1,level:1});
+  }
+  const startTiles=this.tiles.filter(t=>['plain','road'].includes(t.kind)&&!this.at(t.x,t.y))
+    .sort((a,b)=>Math.hypot(a.x-30,a.y-28)-Math.hypot(b.x-30,b.y-28));
+  // Spread large parties along both banks, keeping the central road open.
+  const spaced=startTiles.filter(t=>(t.x+t.y)%3===1&&t.x%2===0&&!s.buildings.some(b=>{
+   const dx=t.x-b.x,dy=t.y-b.y;
+   return dx+dy<1&&dx+dy>=-3&&Math.abs(dx-dy)<=1;
+  }));
+  s.heroes.forEach((h,id)=>{const t=spaced[id];h.x=t.x;h.y=t.y;});
+  initializeResidents(s);
+  return;
+ }
  if(!state){for(const [kind,x,y] of start===5?ISLAND_START:STARTING_BUILDINGS)this.state.buildings.push({residents:0,id:this.state.nextId++,kind,x,y,progress:1,scale:1,level:1});
  if(start===4)for(const group of BRIDGE_GROUPS)for(let y=group.y;y<group.y+group.height;y++)for(let x=group.x;x<group.x+group.width;x++)this.state.buildings.push({residents:0,id:this.state.nextId++,kind:'bridge',x,y,progress:1,scale:1,level:1});
  this.state.heroes.forEach((h,i)=>{const positions=start===5?ISLAND_HEROES:[[28,27],[24,27],[31,23],[37,29],[25,37],[29,36],[37,37],[31,39]];[h.x,h.y]=positions[i];});initializeResidents(this.state);}}
@@ -34,7 +65,7 @@ export class World {
  note(s:string){this.state.log.unshift(s);this.state.log=this.state.log.slice(0,30);}
  canBuild(kind:BuildingKind,x:number,y:number):string|null {
  const n=footprint(kind);if(x<0||y<0||x+n>SIZE||y+n>SIZE)return '超出山寨邊界';
- if(this.state.buildings.filter(b=>footprint(b.kind)>1).length>=RULES.facilityLimit&&n>1)return '主要設施容量已滿';
+ if(this.state.buildings.filter(b=>footprint(b.kind)>1).length>=this.facilityLimit&&n>1)return '主要設施容量已滿';
  const z=this.tile(x,y).z;
  for(let yy=y;yy<y+n;yy++)for(let xx=x;xx<x+n;xx++){
  const t=this.tile(xx,yy);if(this.state.mapVersion===4&&sceneryAt(xx,yy)?.blocking)return '此處已有寨牆或景觀院落';if(this.at(xx,yy))return '地塊已有建築';if(t.z!==z)return '需要平坦的同高地塊';
@@ -88,8 +119,8 @@ export class World {
  advance(ticks:number){for(let i=0;i<ticks;i++)this.step();}
  step(){const s=this.state;s.tick++;
  for(const h of s.heroes){if(h.path.length){if(s.tick%2===0){const next=h.path[0],x=next%SIZE,y=Math.floor(next/SIZE);if(!this.walkable(x,y)){const target=h.target;h.path=[];h.target=null;h.status='道路受阻';if(target)this.assign([h.id],target);continue;}if(this.tile(x,y).kind==='river'&&!this.at(x,y)&&s.tick%6!==0)continue;h.path.shift();h.x=x;h.y=y;h.status=this.tile(x,y).kind==='river'&&!this.at(x,y)?'乘船':'前往工作';}continue;}
- const b=s.buildings.find(b=>b.id===h.target);if(!b){h.status='待命';h.stamina=Math.min(100,h.stamina+.04);continue;}
- if(h.stamina<10){h.status='休息';h.stamina+=.4;continue;}h.status='工作';h.stamina=Math.max(0,h.stamina-.015);const def=heroDefinitions[h.id],fit=professions[b.kind]===def.profession;
+ const b=s.buildings.find(b=>b.id===h.target);if(!b){h.status='待命';h.stamina=Math.min(this.people[h.id].health,h.stamina+.04);continue;}
+ if(h.stamina<10){h.status='休息';h.stamina+=.4;continue;}h.status='工作';h.stamina=Math.max(0,h.stamina-.015);const def=this.people[h.id],fit=professions[b.kind]===def.profession;
  if(b.progress<1){b.progress=Math.min(1,b.progress+(1+def.strength/100)/(definitions[b.kind].days*RULES.dayTicks));if(b.progress===1){relocate(s);this.note(`${definitions[b.kind].name}完工。`);}}else b.scale=Math.min(b.level*2,b.scale+(fit?.002:.001));}
  if(s.tick%RULES.dayTicks===0){const day=s.tick/RULES.dayTicks;settleDay(s);
  for(const b of s.buildings){if(b.progress!==1)continue;b.scale=Math.min(b.level*2,b.scale+.0005*(acceptsResidents(b)?b.residents/120:s.population/240));const period=b.kind==='farmland'?RULES.harvestDays:RULES.seasonDays;if(day%period===0){if(['farmland','fishery'].includes(b.kind)){const amount=this.yield(b);s.food+=amount;this.note(`${definitions[b.kind].name}收成 +${amount} 糧食。`);}if(['market','tavern'].includes(b.kind)){const amount=this.yield(b);s.money+=amount;this.note(`${definitions[b.kind].name}季稅 +${amount} 金錢。`);}}}

@@ -28,7 +28,7 @@ export function buildingInfo(w:World,b:Building){
  return rows.filter(Boolean).join('<br>');
 }
 
-const pages=['人口','地形','發展','記事'];
+const pages=['人口','地形','發展','記事','簡介'];
 export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void){
  const s=world.state;
  const tabs=document.createElement('div'),body=document.createElement('div');
@@ -68,7 +68,7 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
    const forecasts=homes.map(b=>production(world,b));
    const next=Math.min(...forecasts.map(p=>p.left));
    const totals=(grain:boolean)=>forecasts.filter(p=>p.left===next&&p.grain===grain).reduce((n,p)=>n+p.qty,0);
-   content=row('主要設施',used+' / '+RULES.facilityLimit)+
+   content=row('主要設施',used+' / '+world.facilityLimit)+
     row('已派工 ／ 好漢',s.heroes.filter(h=>h.target!==null).length+' / '+s.heroes.length)+
     (homes.length?row(next+' 日後預估','糧 +'+totals(true)+'　金 +'+totals(false)):'')+
     '<div class="ledger-head">設施 · 點選定位<span>住民　派工　規模</span></div>'+
@@ -76,6 +76,13 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
      const workers=s.heroes.filter(h=>h.target===b.id).length;
      return '<button class="ledger-row" data-id="'+b.id+'"><span>'+definitions[b.kind].name+' '+b.x+','+b.y+'</span><b>'+(professions[b.kind]?b.residents:'—')+'</b><b>'+workers+'</b><b>'+(b.progress<1?Math.floor(b.progress*100)+'%':b.scale.toFixed(2))+'</b></button>';
     }).join('')+'<p>在建顯示進度。收入以當前規模與稅率估算，實收依結算日狀態。</p>';
+  }else if(page===4){
+   const site=world.site!;
+   const intro=world.title==='梁山泊'?'水泊環繞，村寨分立兩岸。西面支流匯入主河，沿道過橋可在南岸拓田。':
+    ['少華山','二龍山','芒碣山'].includes(world.title)?'山麓起伏，北坡林木繁密。沿山路向南，可過溪開墾良田。':'往南有水路相通，沿岸宜設漁場，商舖宜近大道。';
+   content=row('要塞',site.base||'臨時營地')+row('地區',site.region)+row('首領',site.chief.name)+
+    row('好漢',s.heroes.length+' 人')+row('設施上限',world.facilityLimit)+
+    '<p>'+intro+'</p><p>本作地形為原創配置，經濟數值暫定。</p>';
   }else{
    // Logs originate in user-controlled save data.
    const list=document.createElement('ol');
@@ -84,7 +91,7 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
   }
   if(previous!==content){previous=content;body.innerHTML=content;body.scrollTop=top;}
  }
- pages.forEach((name,i)=>{
+ (world.site?pages:pages.slice(0,4)).forEach((name,i)=>{
   const btn=document.createElement('button');btn.textContent=name;
   btn.onclick=()=>{
    page=i;body.scrollTop=0;

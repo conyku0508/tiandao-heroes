@@ -1,0 +1,64 @@
+#game canvas{width:100%!important;height:100%!important;image-rendering:auto}
+canvas[data-portrait],#panel .building-preview{image-rendering:auto}
+#welcome{background:#10233278;justify-content:center;padding:8px max(12px,env(safe-area-inset-right),env(safe-area-inset-left));overflow:auto}
+#welcome #opening{width:100%;max-width:min(790px,calc(125vh + 285px));background:#e6e5df;color:#171e2f;padding:4px;border:2px outset #e7e5df;box-shadow:0 12px 50px #17203488;align-self:safe center}
+#opening .caption,.classic #panel h2,.classic .window-title{background:linear-gradient(95deg,#122f5a,#285884);color:#fff;letter-spacing:1px}
+#opening .caption{display:flex;justify-content:space-between;padding:5px 10px;font-weight:700;font-size:15px}
+#opening .caption span{font-size:12px;line-height:21px;font-weight:400}
+#periods,#leaders,#opening .actions{display:flex;gap:4px;margin:6px}
+#welcome button{margin:0;min-width:0;min-height:44px;padding:3px 5px;border:2px outset #ecece8;background:#e5e4de;color:#192338;font-weight:600;font-size:15px;box-shadow:none}
+#periods button{flex:1}
+#welcome button[aria-pressed=true],#welcome #start{background:#22456b;color:#fff;border-color:#92acc4}
+#leaders{justify-content:center;background:#cccac0;border:1px inset #edece5;padding:6px}
+#welcome #leaders button{flex:1;max-width:clamp(80px,29vh,131px);padding:2px;font-size:14px}
+#leaders i{display:block;aspect-ratio:1;background:var(--leaders) no-repeat;background-size:400% 400%;margin-bottom:3px}
+#biography{padding:5px 10px;background:#f6f5ef;border:2px inset #f6f6ef;margin:6px;font-size:15px;display:grid;grid-template-columns:1fr auto}
+#biography b{color:#832f1d}
+#biography .seven{grid-column:1/-1;display:flex;border-block:1px solid #bebdb5;margin:6px 0;padding:6px 0}
+.seven span{flex:1;color:#475066;text-align:center;font-size:14px}
+.seven span+span{border-left:1px solid #c6c6bf}
+.seven strong{display:block;font:700 18px Georgia;color:#142f51}
+#welcome #biography p{margin:0;color:#52565e;font-size:13px;line-height:1.5;letter-spacing:.3px;grid-column:1/-1}
+#opening .actions{justify-content:end}
+#welcome .actions button{width:148px}
+.classic{--ink:#15202c;--jade:#23456a;--metal:#dbdbd8;--paper:#f3f3f0}
+.classic #toolbar,.classic header,.classic footer,.classic #minimap-window,.classic #officer{background:#e5e5df;border-color:#777;box-shadow:inset 1px 1px white,inset -1px -1px #a9aaa9}
+.classic header{gap:12px;padding-inline:7px}
+.classic header :is(.brand,#date,#resources label,#resources strong){color:#19283a;text-shadow:none}
+.classic .seal{display:none}
+.classic .brand{font-weight:bold}
+.classic #resources label{border-color:#9d9d93}
+.classic #speeds button.active,.classic #toolbar button[aria-pressed=true],.classic #panel button.primary,.classic .report-tabs button.active{background:#244669;color:white}
+.classic #panel,.classic #officer{border:2px outset #eee;box-shadow:3px 4px 5px #16254050}
+.classic #panel h2{font-size:16px}
+.classic .skill u{background:repeating-linear-gradient(to right,#214574 0 5px,#ebedee 5px 6px)}
+.classic .virtues{font-size:14px;display:flex;justify-content:center;padding:6px;background:#dedfdc;color:#243749}
+.classic #roster{max-width:min(52vw,685px);overflow:auto;touch-action:pan-x}
+.classic #roster button{flex-shrink:0}
+.classic #roster button.chosen{background:#234769;box-shadow:none}
+.classic .journal{min-width:120px}
+.classic #assign-workers{position:sticky;bottom:0}
+@media(max-height:500px){
+ #welcome #opening{max-width:calc(115vh + 220px)}
+ #periods,#leaders,#opening .actions,#biography{margin:3px}
+ #leaders{padding:3px}
+ #welcome #leaders button{max-width:clamp(60px,calc(100vh - 265px),103px)}
+ #opening .caption{font-size:13px;padding:2px 7px}
+ #biography{font-size:14px;padding:3px 8px}
+ #biography .seven{margin:3px 0;padding:3px 0}
+ .seven strong{display:inline;margin-left:6px;font-size:15px}
+ .classic #roster{max-width:calc(100vw - 216px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+ .classic #panel:has(.profile){width:min(325px,52vw)}
+ .classic #panel .profile{grid-template-columns:37% 1fr}
+ .classic #panel .virtues{padding:2px}
+ .classic #panel .duty{font-size:12px;margin:2px}
+ .classic #panel:has(.profile) .orders{margin:3px 0}
+}
+@media(max-height:355px),(max-width:700px){
+ #welcome{padding-block:2px}
+ #welcome button{font-size:13px}
+ #periods span{display:none}
+ #biography,#welcome #biography p,.seven span,.seven strong{font-size:12px}
+ .classic header{gap:5px}
+ .classic #resources label:last-child{display:none}
+}

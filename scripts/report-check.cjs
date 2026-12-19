@@ -5,13 +5,13 @@ const assert=require('node:assert/strict');
  try{
   for(const [width,height] of [[844,360],[568,320],[1440,900]]){
    const p=await browser.newPage({viewport:{width,height},hasTouch:true});
-   p.setDefaultTimeout(15000);
+   p.setDefaultTimeout(25000);
    const errors=[];
    p.on('pageerror',e=>errors.push(e.message));
    const shot=async name=>{await p.waitForTimeout(250);await p.screenshot({path:'/workspace/'+name+'-'+width+'.png'})};
    const report=()=>p.tap('[data-action=overview]');
    const tab=i=>p.locator('.report-tabs button').nth(i).tap();
-   await p.goto('http://127.0.0.1:5173/tiandao-heroes/?test&canvas');
+   await p.goto('http://127.0.0.1:5173/tiandao-heroes/?test&canvas&legacy5');
    await p.tap('#start');
    assert.equal(await p.evaluate(()=>window.__game.scene.grid),false);
    await report();

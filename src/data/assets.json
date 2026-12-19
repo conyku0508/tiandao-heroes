@@ -390,5 +390,60 @@
     "columns": 4,
     "rows": 2,
     "manifest": "src/view/HeroPortrait.ts"
+  },
+  {
+    "id": "chiefs",
+    "version": "0.9.0",
+    "source": "Original image_gen atlas for Water Margin, Song-era village and novel characters",
+    "license": "Original generated design",
+    "status": "temporary",
+    "path": "assets/chiefs.png",
+    "columns": 4,
+    "rows": 4,
+    "manifest": "src/data/chapters.ts"
+  },
+  {
+    "id": "chief-sprites",
+    "version": "0.9.0",
+    "source": "Original image_gen atlas for Water Margin, Song-era village and novel characters",
+    "license": "Original generated design",
+    "status": "temporary",
+    "path": "assets/chief-sprites.png",
+    "columns": 4,
+    "rows": 4,
+    "manifest": "src/data/chapters.ts"
+  },
+  {
+    "id": "hamlets",
+    "version": "0.9.0",
+    "source": "Original image_gen atlas for Water Margin, Song-era village and novel characters",
+    "license": "Original generated design",
+    "status": "temporary",
+    "path": "assets/hamlets.png",
+    "columns": 4,
+    "rows": 4,
+    "manifest": "src/view/Marsh.ts"
+  },
+  {
+    "id": "companions",
+    "version": "0.9.0",
+    "source": "Original image_gen atlas for Water Margin, Song-era village and novel characters",
+    "license": "Original generated design",
+    "status": "temporary",
+    "path": "assets/companions.png",
+    "columns": 4,
+    "rows": 4,
+    "manifest": "src/data/chapters.ts"
+  },
+  {
+    "id": "support-sprites",
+    "version": "0.9.0",
+    "source": "Original image_gen atlas for Water Margin, Song-era village and novel characters",
+    "license": "Original generated design",
+    "status": "temporary",
+    "path": "assets/support-sprites.png",
+    "columns": 4,
+    "rows": 4,
+    "manifest": "src/data/chapters.ts"
   }
 ]
