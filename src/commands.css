@@ -171,3 +171,22 @@ footer.collapsed #roster{display:none}
  #toolbar svg{display:none}
  #roster button{width:clamp(44px,7vw,54px)}
 }
+#panel:not([hidden]):has(.report-tabs){display:flex;flex-direction:column;overflow:hidden;width:min(330px,49vw);padding-bottom:5px}
+#panel:has(.report-tabs) h2{flex-shrink:0}
+#panel:has(.report-tabs) .close{position:absolute;top:4px;right:10px}
+.report-tabs{display:flex;gap:2px;padding-bottom:4px}
+.report-tabs button{flex:1;min-height:44px;padding:0;font-size:14px}
+.report-body{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.report-body .row{font-size:14px;min-height:29px}
+.report-body .row strong{color:#174842}
+.ledger-head,.ledger-row{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:13px;padding:4px}
+.ledger-head{background:#275952;color:#fcf3d1;padding:6px}
+.ledger-row{min-height:44px}
+.ledger-row span{flex:1;text-align:left}
+.ledger-row b{width:16%;font-size:12px}
+.terrain-legend>div{display:flex;gap:8px;align-items:center;font-size:13px;padding:4px}
+.terrain-legend i{flex:1;height:10px;background:#d8d5bd}
+.terrain-legend u{display:block;height:100%}
+.terrain-legend b{width:56px;text-align:right}
+.report-body ol{font-size:13px;line-height:2;padding-left:28px}
+#building-live{font-size:13px;line-height:1.5;color:#174842}
