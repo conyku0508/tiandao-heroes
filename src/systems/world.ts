@@ -1,5 +1,5 @@
 import {marshTile,village} from '../data/maps/marsh';
-import {roster,opening,calendar,type Choice,type Person} from '../data/chapters';
+import {roster,opening,limits,calendar,type Choice,type Person} from '../data/chapters';
 import {acceptsResidents,initializeResidents,relocate,settleDay,residentLimit,professions} from './residents';
 import {ISLAND_START,ISLAND_HEROES,islandTile} from '../data/maps/island';
 import {denseFortressTile,STARTING_BUILDINGS,BRIDGE_GROUPS,sceneryAt} from '../data/maps/denseFortress';
@@ -30,7 +30,7 @@ export class World {
  people:Person[];
  get site(){return this.state.choice?opening(this.state.choice):undefined;}
  get title(){return this.site?.base||this.site?.region||'青嶺寨';}
- get facilityLimit(){return this.title==='梁山泊'?137:RULES.facilityLimit;}
+ get facilityLimit(){return limits[this.title]??RULES.facilityLimit;}
  get date(){return this.state.choice?calendar(this.state.choice,this.state.tick):undefined;}
  constructor(state?:State,start:4|5=5,choice=state?.choice){
  this.people=roster(choice);
@@ -48,7 +48,10 @@ export class World {
   const startTiles=this.tiles.filter(t=>['plain','road'].includes(t.kind)&&!this.at(t.x,t.y))
     .sort((a,b)=>Math.hypot(a.x-30,a.y-28)-Math.hypot(b.x-30,b.y-28));
   // Spread large parties along both banks, keeping the central road open.
-  const spaced=startTiles.filter(t=>(t.x+t.y)%3===1&&t.x%2===0);
+  const spaced=startTiles.filter(t=>(t.x+t.y)%3===1&&t.x%2===0&&!s.buildings.some(b=>{
+   const dx=t.x-b.x,dy=t.y-b.y;
+   return dx+dy<1&&dx+dy>=-3&&Math.abs(dx-dy)<=1;
+  }));
   s.heroes.forEach((h,id)=>{const t=spaced[id];h.x=t.x;h.y=t.y;});
   initializeResidents(s);
   return;

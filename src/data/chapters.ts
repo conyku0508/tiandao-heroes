@@ -64,10 +64,10 @@ export function roster(c?:Choice):Person[]{
  return [o.chief,...o.team.map(name=>{
   const known=leaders.find(d=>d.name===name);
   if(known)return known;
-  if(name==='朱武')return {name,alias:'神機軍師',profession:'學士',strength:30,skill:27,intelligence:91,health:86,honour:76,kindness:40,bravery:51};
+  if(name==='朱武')return {name,portrait:companionArt(name),alias:'神機軍師',profession:'學士',strength:30,skill:27,intelligence:91,health:86,honour:76,kindness:40,bravery:51};
   const profession=/阮小|張橫|張順|童威|童猛/.test(name)?'船夫':/朱貴|孫二娘|施恩|李立/.test(name)?'酒商':/吳用|蕭讓|蔣敬/.test(name)?'學士':/杜興|朱富/.test(name)?'商人':/湯隆|孟康|凌振/.test(name)?'工匠':name==='公孫勝'?'道士':'村民';
   const [strength,skill,intelligence]=profession==='學士'?[42,70,94]:profession==='船夫'?[76,81,56]:[72,65,60];
-  return {name,profession,strength,skill,intelligence,health:90,provisional:true,
+  return {name,portrait:companionArt(name),profession,strength,skill,intelligence,health:90,provisional:true,
    ...(name==='吳用'?{alias:'智多星',portrait:15}:{}),...(name==='燕青'?{honour:95,kindness:78,bravery:86}:{})};
  })];
 }
@@ -76,4 +76,12 @@ export function calendar(c:Choice,tick:number){
  const months=chapter.month-1+Math.floor(elapsed/10);
  const month=1+months%12,year=chapter.year+Math.floor(months/12);
  return {year,month,day:elapsed%10+1,winter:month<=2||month===12};
+}
+
+// Values in the guide's fortress table. Wandering chiefs use the prototype cap.
+export const limits:Record<string,number>={少華山:171,二龍山:116,梁山泊:137,揭陽鎮:133,李家莊:118,芒碣山:131,汾陽:197,房山:115,清溪:170,燕京:175};
+const companions='阮小五 阮小二 阮小七 公孫勝 朱貴 宋萬 杜遷 劉唐 朱武 陳達 楊春 盧俊義 扈三娘 孫二娘 顧大嫂 燕青'.split(' ');
+function companionArt(name:string){
+ const index=companions.indexOf(name);
+ return index<0?undefined:index+16;
 }

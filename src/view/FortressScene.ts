@@ -1,3 +1,5 @@
+import {paintMarsh,villageArt,marshKey,baseOffset} from './Marsh';
+export const density=Math.min(2,Math.max(1,window.devicePixelRatio||1));
 import {islandTexture,drawLake,terrainShadow,turfBank} from './IslandSurface';
 import {SurveyGrid} from './SurveyGrid';
 import {islandArt,crest} from '../data/islandArt';
@@ -15,6 +17,24 @@ export const project=(x:number,y:number,z=0)=>({x:(x-y)*32+2048,y:(x+y)*16-z*16+
 export class FortressScene extends Phaser.Scene {
  private get modern(){return (this.world.state.mapVersion??1)>=4;}
  grid=false;
+ private snowy=false;
+ get zoom(){return this.cameras.main.zoom/density;}
+ get marsh(){return this.world.state.mapVersion===6;}
+ private cast:World|null=null;
+ refreshParty(){
+  this.cast=this.world;
+  this.heroes.forEach(sprite=>sprite.destroy());
+  this.heroes=this.world.state.heroes.map(h=>{
+   const sprite=this.add.image(0,0,this.heroTexture(h.id)).setOrigin(.5,1).setInteractive({pixelPerfect:true,alphaTolerance:40});
+   sprite.on('pointerup',()=>this.pickSprite(h.x,h.y,h.id));return sprite;
+  });
+ }
+ heroTexture(id:number){
+  const cell=this.world.people[id].portrait;
+  if(cell===undefined)return 'dense-hero-'+(this.marsh?[0,1,2,3,5,6,7][id%7]:id%8);
+  return cell<16?'man'+cell:'support'+(cell-16);
+ }
+
  private gridLayer!:SurveyGrid;
  private ghost!:Phaser.GameObjects.Image;
  private plots!:Phaser.GameObjects.Graphics;
@@ -25,8 +45,24 @@ export class FortressScene extends Phaser.Scene {
  marker!:Phaser.GameObjects.Graphics; selected:{x:number;y:number}|null=null; preview:BuildingKind|null=null;
  private spritePicked=false;
  private start={x:0,y:0};private moved=false;private pinch=0;private elapsed=0; speed=0;
- preload(){this.load.image('officers',import.meta.env.BASE_URL+'assets/officers.png');this.load.image('island',import.meta.env.BASE_URL+'assets/island.png');this.load.image('courtyards',import.meta.env.BASE_URL+'assets/courtyards.png');this.load.image('dense-heroes-atlas',import.meta.env.BASE_URL+'assets/dense-heroes-atlas.png');this.load.image('dense-atlas',import.meta.env.BASE_URL+'assets/dense-fortress-atlas.png');this.load.image('mountain-atlas',`${import.meta.env.BASE_URL}assets/mountain-atlas.png`);this.load.image('fortress-atlas',`${import.meta.env.BASE_URL}assets/fortress-atlas.png`);for(const key of ['plain','forest','hill','rock','river','road',...heroDefinitions.map((_,i)=>'hero-'+i)])this.load.image(key,`${import.meta.env.BASE_URL}assets/${key}.png`);}
+ preload(){
+  const atlases:Record<string,string>={
+   chiefs:'chiefs',companions:'companions','chief-sprites':'chief-sprites','support-sprites':'support-sprites',
+   hamlets:'hamlets',officers:'officers',island:'island',courtyards:'courtyards',
+   'dense-heroes-atlas':'dense-heroes-atlas','dense-atlas':'dense-fortress-atlas',
+   'mountain-atlas':'mountain-atlas','fortress-atlas':'fortress-atlas'
+  };
+  const url=import.meta.env.BASE_URL+'assets/';
+  const ext=import.meta.env.PROD?'.webp':'.png';
+  for(const [key,file] of Object.entries(atlases))this.load.image(key,url+file+ext);
+  for(const key of ['plain','forest','hill','rock','river','road',...heroDefinitions.map((_,i)=>'hero-'+i)])this.load.image(key,url+key+'.png');
+  this.load.on('progress',(amount:number)=>{
+   const start=document.querySelector<HTMLButtonElement>('#start');
+   if(start)start.textContent=amount<1?'載入 '+Math.floor(amount*100)+'%':'開始新局';
+  });
+ }
  create(){
+ villageArt(this);
  const atlas=this.textures.get('fortress-atlas').getSourceImage() as HTMLImageElement;
  ATLAS_CELLS.forEach(([key,w,h],i)=>{const texture=this.textures.createCanvas(key,w,h)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(atlas,(i%4)*atlas.width/4,Math.floor(i/4)*atlas.height/4,atlas.width/4,atlas.height/4,0,0,w,h);texture.refresh();});
  const mountains=this.textures.get('mountain-atlas').getSourceImage() as HTMLImageElement;
@@ -50,7 +86,7 @@ export class FortressScene extends Phaser.Scene {
   texture.refresh();
  }
  const heroAtlas=this.textures.get('dense-heroes-atlas').getSourceImage() as HTMLImageElement;
- heroDefinitions.forEach((_,i)=>{const texture=this.textures.createCanvas('dense-hero-'+i,32,44)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(heroAtlas,(i%4)*heroAtlas.width/4,Math.floor(i/4)*heroAtlas.height/2,heroAtlas.width/4,heroAtlas.height/2,0,0,32,44);texture.refresh();});
+ heroDefinitions.forEach((_,i)=>{const texture=this.textures.createCanvas('dense-hero-'+i,96,132)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(heroAtlas,(i%4)*heroAtlas.width/4,Math.floor(i/4)*heroAtlas.height/2,heroAtlas.width/4,heroAtlas.height/2,0,0,96,132);texture.refresh();});
  const shadow=this.textures.createCanvas('contact-shadow',128,64)!;
  const shade=shadow.getContext();
  shade.scale(1,.5);
@@ -61,18 +97,24 @@ export class FortressScene extends Phaser.Scene {
  this.refreshTerrain();
  this.ghost=this.add.image(0,0,'island-farmland').setOrigin(.5,1).setAlpha(.67).setDepth(990).setVisible(false);
  this.plots=this.add.graphics().setDepth(-.7);
- this.marker=this.add.graphics().setDepth(1000);this.refreshBuildings();this.heroes=this.world.state.heroes.map(h=>{const p=project(h.x,h.y,this.world.tile(h.x,h.y).z);const sprite=this.add.image(p.x,p.y+16,'dense-hero-'+h.id).setOrigin(.5,1).setDepth(h.x+h.y+2).setInteractive({pixelPerfect:true,alphaTolerance:40});
- sprite.on('pointerup',()=>{const current=this.world.state.heroes.find(c=>c.id===h.id);if(current)this.pickSprite(current.x,current.y,current.id);});return sprite;});
+ this.marker=this.add.graphics().setDepth(1000);this.refreshBuildings();this.refreshParty();
  this.center();this.scale.on('resize',()=>this.center());this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{if(p.event?.target!==this.game.canvas)return;this.start={x:p.x,y:p.y};this.moved=false;this.pinch=0;});
- this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{if(p.event?.target!==this.game.canvas)return;const touches=this.input.manager.pointers.filter(q=>q.isDown);if(touches.length>1){const distance=Phaser.Math.Distance.Between(touches[0].x,touches[0].y,touches[1].x,touches[1].y);if(this.pinch)this.zoomAt(this.cameras.main.zoom*distance/this.pinch,(touches[0].x+touches[1].x)/2,(touches[0].y+touches[1].y)/2);this.pinch=distance;this.moved=true;return;}if(p.isDown){if(Math.hypot(p.x-this.start.x,p.y-this.start.y)>7)this.moved=true;const c=this.cameras.main;c.scrollX-=(p.x-p.prevPosition.x)/c.zoom;c.scrollY-=(p.y-p.prevPosition.y)/c.zoom;}});
+ this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{if(p.event?.target!==this.game.canvas)return;const touches=this.input.manager.pointers.filter(q=>q.isDown);if(touches.length>1){const distance=Phaser.Math.Distance.Between(touches[0].x,touches[0].y,touches[1].x,touches[1].y);if(this.pinch)this.zoomAt(this.zoom*distance/this.pinch,(touches[0].x+touches[1].x)/2,(touches[0].y+touches[1].y)/2);this.pinch=distance;this.moved=true;return;}if(p.isDown){if(Math.hypot(p.x-this.start.x,p.y-this.start.y)>7*density)this.moved=true;const c=this.cameras.main;c.scrollX-=(p.x-p.prevPosition.x)/c.zoom;c.scrollY-=(p.y-p.prevPosition.y)/c.zoom;}});
  this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{if(p.event?.target!==this.game.canvas){this.spritePicked=false;return;}if(this.spritePicked){this.spritePicked=false;return;}if(this.moved||this.pinch){this.pinch=0;return;}const v=this.cameras.main.getWorldPoint(p.x,p.y);let best:Tile|undefined;
  for(const t of this.world.tiles){const point=project(t.x,t.y,t.z);if(Math.abs(v.x-point.x)/32+Math.abs(v.y-point.y-16)/16<=1&&(!best||t.x+t.y>best.x+best.y))best=t;}
  if(best){let hero:number|null=null;let distance=25;for(const h of this.world.state.heroes){const pos=project(h.x,h.y,this.world.tile(h.x,h.y).z);const dist=Math.hypot(v.x-pos.x,v.y-(pos.y+2));if(dist<distance){hero=h.id;distance=dist;}}this.selected={x:best.x,y:best.y};const scenery=this.world.state.mapVersion===4?sceneryAt(best.x,best.y):null;if(scenery&&scenery.key!=='plot'&&hero===null&&!this.preview)this.onScenery(scenery.name);else this.onSelect(best.x,best.y,hero);}});
- this.input.on('wheel',(_p:unknown,_o:unknown,_dx:number,dy:number)=>this.zoomAt(this.cameras.main.zoom*(dy>0?.9:1.1),this.input.activePointer.x,this.input.activePointer.y));this.ready();}
+ this.input.on('wheel',(_p:unknown,_o:unknown,_dx:number,dy:number)=>this.zoomAt(this.zoom*(dy>0?.9:1.1),this.input.activePointer.x,this.input.activePointer.y));this.ready();}
  refreshTerrain(){this.lastPreview="reset";this.selected=null;this.terrainObjects.forEach(o=>o.destroy());this.terrainObjects=[];if(this.textures.exists('ground'))this.textures.remove('ground');
  this.gridLayer?.destroy();
  this.gridLayer=new SurveyGrid(this);
  const ground=this.textures.createCanvas('ground',4096,2200)!;const ctx=ground.getContext();
+ if(this.marsh){
+  this.snowy=!!this.world.date?.winter;
+  paintMarsh(ctx,this.world,project,this.gridLayer,this.snowy);
+  this.gridLayer.finish();ground.refresh();
+  this.terrainObjects.push(this.add.image(0,0,'ground').setOrigin(0).setDepth(-1));
+  return;
+ }
  const materials=this.modern?makeTerrainMaterials(ctx):new Map<string,CanvasPattern>();if(!this.modern)for(const kind of ['plain','forest','hill','rock','road','river']){const swatch=document.createElement('canvas');swatch.width=32;swatch.height=16;const sc=swatch.getContext('2d')!;sc.fillStyle=kind==='river'?'#357b87':kind==='road'?'#b5a079':kind==='rock'?'#7a806b':'#778b49';sc.fillRect(0,0,32,16);sc.drawImage(this.textures.get(kind).getSourceImage() as HTMLImageElement,16,8,32,16,0,0,32,16);materials.set(kind,ctx.createPattern(swatch,'repeat')!);}
 
  const island=this.world.state.mapVersion===5;
@@ -190,6 +232,7 @@ export class FortressScene extends Phaser.Scene {
  }
  private pickSprite(x:number,y:number,hero:number|null,name?:string){if(this.input.activePointer.event?.target!==this.game.canvas)return;if(this.moved||this.pinch)return;this.spritePicked=true;this.selected={x,y};if(name&&!this.preview)this.onScenery(name);else this.onSelect(x,y,hero);}
  placementKey(kind:string,x:number,y:number){
+  if(this.marsh)return marshKey(kind,x,y,this.snowy);
   if(this.world.state.mapVersion===5){
    if(kind==='housing')return (x+y)%2?'island-cottage':'island-court';
    if(['headquarters','farmland','fishery'].includes(kind))return 'island-'+kind;
@@ -203,17 +246,22 @@ export class FortressScene extends Phaser.Scene {
   const p=project(h.x,h.y,this.world.tile(h.x,h.y).z);
   this.selected={x:h.x,y:h.y};
   const c=this.cameras.main;
-  c.centerOn(p.x+Math.min(135,c.width*.17)/c.zoom,p.y);
+  c.centerOn(p.x+Math.min(135*density,c.width*.17)/c.zoom,p.y);
  }
  center(){
- if(this.world.state.mapVersion===5){
-  const phone=this.scale.height<500;
-  const p=project(26,28,phone?5:3);
-  this.cameras.main.setZoom(phone?.72:Phaser.Math.Clamp(this.scale.width/1360,.72,1.1)).centerOn(p.x,p.y);
+ if(this.marsh){
+  const p=project(30,30);
+  this.cameras.main.setZoom(density*(innerWidth<700?.78:innerHeight<520?.87:1.05)).centerOn(p.x,p.y+8);
   return;
  }
- const dense=this.world.state.mapVersion===4;const p=dense?project(29,29,this.scale.height<500?3:0):project(27,26,2);this.cameras.main.setZoom(dense?(this.scale.width<1050?1:1.1):(this.scale.width<1050?1.05:1.4));this.cameras.main.centerOn(p.x,p.y);}
- zoomAt(zoom:number,x=this.scale.width/2,y=this.scale.height/2){const c=this.cameras.main,old=c.getWorldPoint(x,y);c.setZoom(Phaser.Math.Clamp(zoom,.35,2));const next=c.getWorldPoint(x,y);c.scrollX+=old.x-next.x;c.scrollY+=old.y-next.y;}
+ if(this.world.state.mapVersion===5){
+  const phone=innerHeight<500;
+  const p=project(26,28,phone?5:3);
+  this.cameras.main.setZoom(density*(phone?.72:Phaser.Math.Clamp(innerWidth/1360,.72,1.1))).centerOn(p.x,p.y);
+  return;
+ }
+ const dense=this.world.state.mapVersion===4;const p=dense?project(29,29,innerHeight<500?3:0):project(27,26,2);this.cameras.main.setZoom(density*(dense?(innerWidth<1050?1:1.1):(innerWidth<1050?1.05:1.4)));this.cameras.main.centerOn(p.x,p.y);}
+ zoomAt(zoom:number,x=this.scale.width/2,y=this.scale.height/2){const c=this.cameras.main,old=c.getWorldPoint(x,y);c.setZoom(density*Phaser.Math.Clamp(zoom,.35,2));const next=c.getWorldPoint(x,y);c.scrollX+=old.x-next.x;c.scrollY+=old.y-next.y;}
  refreshBuildings(){this.objects.forEach(o=>o.destroy());this.objects=[];
  if(this.world.state.mapVersion===4)for(const s of FORTRESS_SCENERY){if(s.key==='plot'&&this.world.state.buildings.some(b=>b.x<s.x+s.width&&b.y<s.y+s.height&&b.x+footprint(b.kind)>s.x&&b.y+footprint(b.kind)>s.y))continue;const p=project(s.x+(s.width-1)/2,s.y+(s.height-1)/2,this.world.tile(s.x,s.y).z);const prop=this.add.image(p.x,p.y+25,this.placementKey(s.key,s.x,s.y)).setOrigin(.5,1).setDepth(s.key==='plot'?-.5:s.x+s.y+1);
  if(prop.texture.key==='village-pine')prop.setDisplaySize(76,62);
@@ -225,6 +273,21 @@ export class FortressScene extends Phaser.Scene {
  if(s.key!=='plot')prop.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',()=>this.pickSprite(s.x,s.y,null,s.name));this.objects.push(prop);}
  for(const b of this.world.state.buildings){let flip=false,groupedBridge=false;
  if(this.world.state.mapVersion===4&&b.kind==='bridge'){const group=BRIDGE_GROUPS.find(g=>b.x>=g.x&&b.x<g.x+g.width&&b.y>=g.y&&b.y<g.y+g.height);if(group&&Array.from({length:group.width*group.height},(_,i)=>this.world.at(group.x+i%group.width,group.y+Math.floor(i/group.width))).every(cell=>cell?.kind==='bridge'&&cell.progress===1)){if(b.x!==group.x||b.y!==group.y)continue;flip=group.flip;groupedBridge=true;}}
+ if(this.marsh){
+  const offset=(footprint(b.kind)-1)/2;
+  const p=project(b.x+offset,b.y+offset,this.world.tile(b.x,b.y).z);
+  if(!['farmland','fence','road','bridge'].includes(b.kind)){
+   const w=b.kind==='housing'?56:94;
+   this.objects.push(this.add.image(p.x+2,p.y+18,'contact-shadow').setDisplaySize(w,w*.45).setAlpha(.66).setDepth(-.3));
+  }
+  const img=this.add.image(p.x,p.y+baseOffset(b.kind),this.placementKey(b.kind,b.x,b.y))
+   .setScale(1/3).setOrigin(.5,1).setDepth(b.x+b.y+2).setAlpha(b.progress<1?.61:1);
+  if(b.kind==='bridge'&&(this.world.tile(b.x-1,b.y)?.kind==='river'||this.world.tile(b.x+1,b.y)?.kind==='river')&&b.x!==30)img.setFlipX(true);
+  img.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',()=>this.pickSprite(b.x,b.y,null));
+  this.objects.push(img);
+  if(b.progress<1)this.objects.push(this.add.text(p.x,p.y-12,Math.floor(b.progress*100)+'%',{fontSize:'14px',backgroundColor:'#253140'}).setOrigin(.5).setDepth(890));
+  continue;
+ }
  const offset=this.world.state.mapVersion===5?(footprint(b.kind)-1)/2:this.modern&&b.kind==='housing'?0:.5;
  const p=project(b.x+offset,b.y+offset,this.world.tile(b.x,b.y).z);if(this.modern&&!['bridge','road','fence'].includes(b.kind)){
   const width=b.kind==='housing'?94:142;
@@ -261,8 +324,22 @@ export class FortressScene extends Phaser.Scene {
    this.plots.fillPoints(diamond,true).strokePoints(diamond,true);
   }
  }
- update(_time:number,delta:number){this.elapsed+=Math.min(delta,250)*this.speed;while(this.elapsed>=100){this.world.advance(1);this.elapsed-=100;}for(const h of this.world.state.heroes){const p=project(h.x,h.y,this.world.tile(h.x,h.y).z),sprite=this.heroes[h.id];sprite.setPosition(p.x,p.y+16).setScale(this.world.state.mapVersion===5?Math.min(1.4,Math.max(1,1/this.cameras.main.zoom)):1).setDepth(850+h.x+h.y);sprite.setTexture(this.world.tile(h.x,h.y).kind==='river'&&!this.world.at(h.x,h.y)?'boat':'dense-hero-'+h.id);sprite.clearTint();}
- this.gridLayer.draw(this.grid&&!this.preview&&this.cameras.main.zoom>.58);
+ update(_time:number,delta:number){this.elapsed+=Math.min(delta,250)*this.speed;while(this.elapsed>=100){this.world.advance(1);this.elapsed-=100;}
+ if(this.cast!==this.world)this.refreshParty();
+ if(this.game.context instanceof CanvasRenderingContext2D)this.game.context.imageSmoothingQuality='medium';
+ if(this.marsh&&this.snowy!==this.world.date?.winter){
+  const selected=this.selected;
+  this.refreshTerrain();this.refreshBuildings();this.selected=selected;
+ }
+ for(const h of this.world.state.heroes){
+  const t=this.world.tile(h.x,h.y),p=project(h.x,h.y,t.z),sprite=this.heroes[h.id];
+  const boat=t.kind==='river'&&!this.world.at(h.x,h.y);
+  const key=boat?'boat':this.heroTexture(h.id);
+  if(sprite.texture.key!==key)sprite.setTexture(key);
+  const scale=boat?1:this.marsh?(h.id===0?.32:key.startsWith('dense-')?.41:.27):this.world.state.mapVersion===5?Math.min(1.4,Math.max(1,1/this.zoom))/3:1/3;
+  sprite.setPosition(p.x,p.y+18).setScale(scale).setDepth(this.marsh?h.x+h.y+2.2:850+h.x+h.y);
+ }
+ this.gridLayer.draw(this.grid&&!this.preview&&this.zoom>.58);
  this.drawBuildSites();
  this.ghost.setVisible(false);
  if(this.preview&&this.selected){
@@ -270,8 +347,8 @@ export class FortressScene extends Phaser.Scene {
   if(!this.world.canBuild(this.preview,x,y)){
    const offset=(footprint(this.preview)-1)/2;
    const p=project(x+offset,y+offset,this.world.tile(x,y).z);
-   this.ghost.setTexture(this.placementKey(this.preview,x,y)).setPosition(p.x,p.y+32)
-    .setScale(['bridge','fence'].includes(this.preview)?.52:1).setVisible(true);
+   this.ghost.setTexture(this.placementKey(this.preview,x,y)).setPosition(p.x,p.y+(this.marsh?baseOffset(this.preview):32))
+    .setScale(this.marsh?1/3:['bridge','fence'].includes(this.preview)?.52:1).setVisible(true);
   }
  }
  this.marker.clear();if(this.selected){const {x,y}=this.selected,n=this.preview&& !['road','fence','bridge','housing'].includes(this.preview)?2:1;const valid=!this.preview||!this.world.canBuild(this.preview,x,y);this.marker.lineStyle(2,valid?0xe6cb7c:0xe27d69,.9);for(let j=0;j<n;j++)for(let i=0;i<n;i++){if(x+i>=SIZE||y+j>=SIZE)continue;const p=project(x+i,y+j,this.world.tile(x+i,y+j).z);this.marker.strokePoints([{x:p.x,y:p.y},{x:p.x+32,y:p.y+16},{x:p.x,y:p.y+32},{x:p.x-32,y:p.y+16}],true);}}
