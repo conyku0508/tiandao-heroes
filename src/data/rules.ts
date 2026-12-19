@@ -1,13 +1,13 @@
 // All balance values are provisional original prototype values, not original-game formulas.
 export const SIZE=64;
-export const RULES={version:'prototype-2',dayTicks:240,tickMs:100,seasonDays:30,harvestDays:60,facilityLimit:60};
+export const RULES={version:'prototype-3',dayTicks:240,tickMs:100,seasonDays:30,harvestDays:60,facilityLimit:60};
 export const definitions={
  headquarters:{name:'聚義堂',cost:0,days:1,terrain:['plain'],description:'山寨議事與物資管理所在。'},
- housing:{name:'民居',cost:0,days:1,terrain:['plain'],description:'人口增長時自動生成，提供80人容量。'},
- farmland:{name:'耕地',cost:120,days:8,terrain:['plain','hill'],description:'村民適職。半年收成，鄰市場加成。'},
+ housing:{name:'民居',cost:0,days:1,terrain:['plain'],description:'聚落民居。住民由完工的生產設施安置。'},
+ farmland:{name:'耕地',cost:120,days:8,terrain:['plain','hill'],description:'村民適職。半年收成，受肥沃度與市場影響。'},
  fishery:{name:'漁場',cost:180,days:10,terrain:['plain'],description:'船夫適職，必須鄰水。每季收成。'},
  tavern:{name:'酒館',cost:240,days:12,terrain:['plain'],description:'酒商適職。每季收入，鄰道路加成。'},
- market:{name:'市場',cost:220,days:12,terrain:['plain'],description:'商人適職。增加附近耕地產量。'},
+ market:{name:'市場',cost:220,days:12,terrain:['plain'],description:'商人適職。鄰路增收，增加附近耕地產量。'},
  barracks:{name:'軍營',cost:260,days:14,terrain:['plain'],description:'第一版僅供建造與規模成長，徵兵待後續。'},
  'training-ground':{name:'練兵場',cost:200,days:10,terrain:['plain'],description:'第一版僅供建造與規模成長，軍事訓練待後續。'},
  road:{name:'道路',cost:5,days:1,terrain:['plain','hill','forest'],description:'加快人物通行。'},

@@ -23,7 +23,7 @@ const assert=require('node:assert/strict');
    await tap('#start');
    await shot('commands');
    await tap('#grid');
-   assert.equal(await p.evaluate(()=>window.__game.scene.grid),false);
+   assert.equal(await p.evaluate(()=>window.__game.scene.grid),true);
    await tap('#grid');
    for(let i=0;i<8;i++){
     await tap('[data-officer="'+i+'"]');

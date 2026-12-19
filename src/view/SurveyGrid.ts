@@ -9,7 +9,7 @@ export class SurveyGrid {
   const key=Math.floor(y/8)*8+Math.floor(x/8);
   let block=this.blocks.get(key);
   if(!block){
-   const lines=this.scene.add.graphics().setDepth(-.85).lineStyle(1.15,0x102b24,.51).beginPath();
+   const lines=this.scene.add.graphics().setDepth(-.85).lineStyle(.85,0x183e31,.32).beginPath();
    const bounds=new Phaser.Geom.Rectangle(points[0].x,points[0].y,1,1);
    block={lines,bounds};
    this.blocks.set(key,block);

@@ -1,8 +1,11 @@
+import {initializeResidents,acceptsResidents,residentLimit,settled} from '../systems/residents';
 import {World,type State} from '../systems/world';
 import {RULES,definitions,heroDefinitions,SIZE} from '../data/rules';
 const finite=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 export function validateSave(value:unknown):State {
  if(!value||typeof value!=='object')throw Error('存檔格式錯誤');const s=structuredClone(value) as State;
+ const legacy=s.ruleset==='prototype-1'||s.ruleset==='prototype-2';
+ if(legacy&&s.version===1&&s.ruleset==='prototype-2')s.ruleset=RULES.version;
  if(s.version===1&&s.ruleset==='prototype-1'&&finite(s.tick)&&Number.isInteger(s.tick)){s.tick*=24;s.ruleset=RULES.version;}
  if(s.mapVersion!==undefined&&s.mapVersion!==1&&s.mapVersion!==2&&s.mapVersion!==3&&s.mapVersion!==4&&s.mapVersion!==5)throw Error('不支援的地圖版本，原存檔已保留');
  if(s.version!==1||s.ruleset!==RULES.version)throw Error('存檔版本不相容，原存檔已保留');
@@ -10,8 +13,34 @@ export function validateSave(value:unknown):State {
  const position=(p:{x:number;y:number})=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE;
  if(s.buildings.length>4096||new Set(s.buildings.map(b=>b.id)).size!==s.buildings.length||!s.buildings.every(b=>Number.isInteger(b.id)&&b.id>0&&b.id<s.nextId&&b.kind in definitions&&position(b)&&finite(b.progress)&&b.progress<=1&&finite(b.scale)&&[1,2,3].includes(b.level)))throw Error('建築存檔損毀');
  if(new Set(s.heroes.map(h=>h.id)).size!==8||!s.heroes.every(h=>heroDefinitions[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=100&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
- return structuredClone(s);
+ if(!Number.isSafeInteger(s.population))throw Error('人口資料損毀');
+ if(legacy)initializeResidents(s);
+ if(s.buildings.some(b=>!Number.isInteger(b.residents)||b.residents<0||b.residents>(acceptsResidents(b)?residentLimit:0))||settled(s)>s.population)throw Error('住民資料損毀');
+ return s;
 }
 function db():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const r=indexedDB.open('tiandao-heroes',1);r.onupgradeneeded=()=>r.result.createObjectStore('saves');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('請關閉其他遊戲分頁後重試'));});}
-export async function saveWorld(world:World){const state=validateSave(world.state),d=await db();try{await new Promise<void>((resolve,reject)=>{const t=d.transaction('saves','readwrite');t.objectStore('saves').put(state,'manual');t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);});}finally{d.close();}}
-export async function loadWorld(){const d=await db();try{const result=await new Promise<unknown>((resolve,reject)=>{const r=d.transaction('saves').objectStore('saves').get('manual');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});if(!result)throw Error('尚未儲存進度');return new World(validateSave(result));}finally{d.close();}}
+
+// Copy the original and replace the manual slot within the same transaction.
+// Reading alone never overwrites the manual slot.
+async function access(slot:string,replacement?:State){
+ const d=await db();
+ try{
+  return await new Promise<unknown>((resolve,reject)=>{
+   const tx=d.transaction('saves','readwrite'),store=tx.objectStore('saves');
+   const read=store.get(slot);
+   read.onsuccess=()=>{
+    const old=read.result;
+    if(slot==='manual'&&['prototype-1','prototype-2'].includes(old?.ruleset))store.put(old,'before-residents');
+    if(replacement)store.put(replacement,'manual');
+   };
+   tx.oncomplete=()=>resolve(read.result);
+   tx.onabort=()=>reject(Error('存檔操作失敗，未覆寫原進度'));
+  });
+ }finally{d.close();}
+}
+export async function saveWorld(world:World){await access('manual',validateSave(world.state));}
+export async function loadWorld(backup=false){
+ const result=await access(backup?'before-residents':'manual');
+ if(!result)throw Error(backup?'此瀏覽器沒有舊制備份':'尚未儲存進度');
+ return new World(validateSave(result));
+}
