@@ -2,14 +2,14 @@
 
 原創 H5 山寨經營原型。Phaser 3 + TypeScript + Vite，手機橫屏優先。
 
-## 第六版手機指令
+## 第七版地景與設施住民
 
-[需求重整與驗收](docs/REPLAN-6.md) · [試玩](https://conyku0508.github.io/tiandao-heroes/?v=6)
+[住民制、攻略差異與舊檔轉換](docs/RESIDENTS-7.md) · [第六版手機操作](docs/REPLAN-6.md) · [試玩](https://conyku0508.github.io/tiandao-heroes/?v=7)
 
 - 點下方頭像定位，綠點代表空閒，橙點代表已接令。選「營建」後點設施與空地，確認後該名好漢直接接手。選「派工」後點已有設施。點「休息」停止工作。暫停時可先下令，再按 1×、2× 或 4×。
-- 上方「營建」可先放設施後選人。「好漢」支援勾選多人。「寨務」可調稅率、查事件與人口容量。
-- 點「地格」切換地形格線。選址時改顯示綠色合法起點與金框地基。點左邊的百分比可輪換 35%、50%、75%、100%、150%。遠景自動隱藏格線。
-- 地圖沿用 v5，不需另開新局。手動存檔只有一欄，儲存會取代原進度。
+- 上方「營建」可先放設施後選人。「好漢」支援勾選多人。「寨務」可調整稅率、預覽人口、檢視地形、定位設施與查記事。
+- 預設隱藏格線，點「地格」切換。選址時改顯示綠色合法起點與金框地基。點左邊的百分比可輪換 35%、50%、75%、100%、150%。遠景自動隱藏格線。
+- 地圖沿用 v5，不需另開新局。舊制進度會先備份，可從「讀檔」重新轉換。手動存檔只有一欄，儲存會取代原進度。
 
 ## 本機啟動
 
@@ -31,7 +31,7 @@ npm run dev
 - 64×64固定種子地形、64×32菱形格、暫定16px階高；平地、山坡、岩地、森林、河流、道路與橋。
 - 8位原創測試好漢；尋路、繞障礙、橋梁優先與過水船型。
 - 9種可建設項目，合法性預覽、扣款、到場施工、多人派工、規模成長、拆除確認。
-- 暫停/1×/2×/4×，固定tick可重現模擬，金錢／糧食／人口、稅率、滿意度、自動民居與容量。
+- 暫停/1×/2×/4×，固定tick可重現模擬，金錢／糧食／人口、稅率、滿意度、設施住民與遷移。
 - IndexedDB存讀檔、版本／資料檢查、不相容檔案拒讀而不覆寫。
 
 所有平衡數值均為暫定：1×現實24秒=遊戲1日；測試季30日、半年60日；耕地半年、漁場與商業每季結算。這是縮短的測試曆法，不是原作數值。原作設施購糧、完整人口經濟公式尚未還原。
@@ -44,7 +44,7 @@ npm run dev
 
 ## 測試
 
-`npm run typecheck`、`npm test`、`npm run build`。手機指令測試用 node scripts/commands-check.cjs，新局觸控檢查用 node scripts/island-check.cjs。舊圖回歸檢查用 node scripts/dense-art-check.cjs、node scripts/classic-ui-check.cjs。啟動dev後執行 `node scripts/browser-check.cjs` 進行Chromium流程測試；預設 `/usr/bin/chromium`，可設CHROMIUM_PATH。測試專用狀態入口僅DEV且網址帶?test時啟用，production不提供。
+`npm run typecheck`、`npm test`、`npm run build`。寨務與舊檔測試用 node scripts/report-check.cjs，手機指令測試用 node scripts/commands-check.cjs，新局觸控檢查用 node scripts/island-check.cjs。舊圖回歸檢查用 node scripts/dense-art-check.cjs、node scripts/classic-ui-check.cjs。啟動dev後執行 `node scripts/browser-check.cjs` 進行Chromium流程測試；預設 `/usr/bin/chromium`，可設CHROMIUM_PATH。測試專用狀態入口僅DEV且網址帶?test時啟用，production不提供。
 
 ## 部署
 
@@ -52,7 +52,7 @@ PR/push CI執行npm ci、型別檢查、測試和build，提供dist artifact下�
 
 ## 後續保留
 
-建築升級、整地、完整職業／體力成長、徵兵、招募、外交、遠征、世界地圖與戰鬥；後續存檔格式遷移、音效與動畫、細緻美術、真機手勢驗收。普通居民仍以人口與自動住宅表現，不新增可操作NPC。
+建築升級、整地、完整職業／體力成長、徵兵、招募、外交、遠征、世界地圖與戰鬥；後續存檔格式遷移、音效與動畫、細緻美術、真機手勢驗收。普通居民以設施住民數表現，不新增可操作NPC。
 
 [規格差異](docs/DECISIONS.md) · [架構](docs/ARCHITECTURE.md) · [美術草案](docs/ART-DIRECTION.md) · [第一版交付](docs/PROTOTYPE.md)
 
