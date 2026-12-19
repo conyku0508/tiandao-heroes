@@ -17,14 +17,12 @@ function openingArt():Plugin {
    };
    for(const [key,width] of Object.entries(widths)){
     const file='public/assets/'+key+'.png';
-    this.addWatchFile(file);
     const bytes=await sharp(file).resize({width,withoutEnlargement:true})
      .webp({quality:86,smartSubsample:true}).toBuffer();
     images[key]='data:image/webp;base64,'+bytes.toString('base64');
    }
    // Only one cell of the old atlas is needed when crossing water.
    const file='public/assets/fortress-atlas.png';
-   this.addWatchFile(file);
    const sheet=sharp(file),{width,height}=await sheet.metadata();
    const w=Math.floor(width/4),h=Math.floor(height/4);
    const boat=await sheet.extract({left:width-w,top:height-h,width:w,height:h}).resize(48,48).png().toBuffer();
