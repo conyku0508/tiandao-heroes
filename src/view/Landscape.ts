@@ -9,6 +9,9 @@ export function finishSurface(c:Context,t:Tile,points:Point[],tile:(x:number,y:n
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  const [top,right,bottom,left]=points;
  if(t.kind==='plain'||t.kind==='hill'){
+  const region=Math.sin(t.x*.62+t.y*.19)+Math.cos(t.y*.55-t.x*.21);
+  c.fillStyle=region>0?'rgba(210,192,89,'+region*.115+')':'rgba(10,84,54,'+(-region)*.12+')';
+  c.fill();
   const shade=c.createRadialGradient(top.x,top.y+15,1,top.x,top.y+15,32);
   shade.addColorStop(0,random()<.5?'#cabb6038':'#2a492a44');
   shade.addColorStop(1,'#907d4300');
@@ -35,8 +38,22 @@ export function finishSurface(c:Context,t:Tile,points:Point[],tile:(x:number,y:n
   }
  }
  if(t.kind==='river'){
+  for(let r=0;r<18;r++){
+   const x=left.x+random()*64,y=top.y+random()*32;
+   c.fillStyle=r%3===0?'#194c7e88':'#75d0de80';
+   c.fillRect(x,y,random()*10+1,1);
+   if(r%3===0)c.fillRect(x+3,y+1,5,1);
+  }
   for(const [dx,dy,a,b] of [[1,0,1,2],[0,1,2,3],[-1,0,3,0],[0,-1,0,1]]){
-   if(tile(t.x+dx,t.y+dy).kind==='river')continue;
+   const other=tile(t.x+dx,t.y+dy);
+   if(!other||other.kind==='river')continue;
+   const from=points[a],to=points[b];
+   const wash=c.createLinearGradient((from.x+to.x)/2,(from.y+to.y)/2,top.x,top.y+16);
+   wash.addColorStop(0,'#5bdeb8b8');wash.addColorStop(1,'#62ddb700');
+   c.fillStyle=wash;c.fill();
+  }
+  for(const [dx,dy,a,b] of [[1,0,1,2],[0,1,2,3],[-1,0,3,0],[0,-1,0,1]]){
+   if(tile(t.x+dx,t.y+dy)?.kind==='river')continue;
    const from=points[a],to=points[b];
    for(const [w,color] of [[22,'#123f513d'],[13,'#0b344562'],[8,'#26392f']] as const){
     c.beginPath();c.moveTo(from.x,from.y);c.lineTo(to.x,to.y);c.lineWidth=w;c.strokeStyle=color;c.stroke();

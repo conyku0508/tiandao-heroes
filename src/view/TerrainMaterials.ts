@@ -2,12 +2,12 @@
 export function makeTerrainMaterials(ctx:CanvasRenderingContext2D){
  const result=new Map<string,CanvasPattern>();
  const palettes:Record<string,string[]>={
-  plain:['#718746','#647c3e','#82934e','#8b9d57','#596f37'],
+  plain:['#648946','#48773d','#81a44a','#a3b964','#496733'],
   forest:['#526c38','#4c6433','#617c3e','#73874a','#455e31'],
   hill:['#718346','#6a7a43','#849051','#5e723b','#8b9455'],
   rock:['#777d69','#646f60','#8e9278','#a0a085','#535e52'],
   road:['#b4a27d','#a89875','#c0ae89','#978b6b','#c7b48e'],
-  river:['#216b91','#1a5d84','#2a82a0','#64b0c7','#247589']
+  river:['#236b92','#1a5d84','#2a82a0','#5caecb','#247589']
  };
  for(const [kind,palette] of Object.entries(palettes)){
   const tile=document.createElement('canvas');tile.width=64;tile.height=64;const d=tile.getContext('2d')!;
