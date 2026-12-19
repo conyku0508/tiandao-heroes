@@ -62,3 +62,9 @@ canvas[data-portrait],#panel .building-preview{image-rendering:auto}
  .classic header{gap:5px}
  .classic #resources label:last-child{display:none}
 }
+#opening .actions{align-items:center}
+#opening #startup{flex:1;min-width:0;padding:0 4px;font:13px/1.35 system-ui,sans-serif;overflow-wrap:anywhere}
+#opening #startup:empty{display:none}
+#welcome #opening button:disabled{opacity:.65;cursor:wait}
+#opening .actions:has(#retry:not([hidden])) button:disabled{display:none}
+#opening #retry[hidden]{display:none}

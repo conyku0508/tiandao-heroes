@@ -1,3 +1,4 @@
+import {openingImages,legacyImages} from '../services/art';
 import {paintMarsh,villageArt,marshKey,baseOffset} from './Marsh';
 export const density=Math.min(2,Math.max(1,window.devicePixelRatio||1));
 import {islandTexture,drawLake,terrainShadow,turfBank} from './IslandSurface';
@@ -45,26 +46,17 @@ export class FortressScene extends Phaser.Scene {
  marker!:Phaser.GameObjects.Graphics; selected:{x:number;y:number}|null=null; preview:BuildingKind|null=null;
  private spritePicked=false;
  private start={x:0,y:0};private moved=false;private pinch=0;private elapsed=0; speed=0;
- preload(){
-  const atlases:Record<string,string>={
-   chiefs:'chiefs',companions:'companions','chief-sprites':'chief-sprites','support-sprites':'support-sprites',
-   hamlets:'hamlets',officers:'officers',island:'island',courtyards:'courtyards',
-   'dense-heroes-atlas':'dense-heroes-atlas','dense-atlas':'dense-fortress-atlas',
-   'mountain-atlas':'mountain-atlas','fortress-atlas':'fortress-atlas'
-  };
-  const url=import.meta.env.BASE_URL+'assets/';
-  const ext=import.meta.env.PROD?'.webp':'.png';
-  for(const [key,file] of Object.entries(atlases))this.load.image(key,url+file+ext);
-  for(const key of ['plain','forest','hill','rock','river','road',...heroDefinitions.map((_,i)=>'hero-'+i)])this.load.image(key,url+key+'.png');
-  this.load.on('progress',(amount:number)=>{
-   const start=document.querySelector<HTMLButtonElement>('#start');
-   if(start)start.textContent=amount<1?'載入 '+Math.floor(amount*100)+'%':'開始新局';
-  });
- }
+ private legacyPrepared=false;
+ onStatus:(message:string)=>void=()=>{};
+ onFailure:(error:unknown)=>void=()=>{};
  create(){
- villageArt(this);
+  this.prepare().catch(error=>this.onFailure(error));
+ }
+ async prepareLegacy(){
+  if(this.legacyPrepared)return;
+  await legacyImages(this.textures,(n,total)=>this.onStatus('讀取舊地圖 '+n+' / '+total));
  const atlas=this.textures.get('fortress-atlas').getSourceImage() as HTMLImageElement;
- ATLAS_CELLS.forEach(([key,w,h],i)=>{const texture=this.textures.createCanvas(key,w,h)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(atlas,(i%4)*atlas.width/4,Math.floor(i/4)*atlas.height/4,atlas.width/4,atlas.height/4,0,0,w,h);texture.refresh();});
+ ATLAS_CELLS.forEach(([key,w,h],i)=>{if(key==='boat')return;const texture=this.textures.createCanvas(key,w,h)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(atlas,(i%4)*atlas.width/4,Math.floor(i/4)*atlas.height/4,atlas.width/4,atlas.height/4,0,0,w,h);texture.refresh();});
  const mountains=this.textures.get('mountain-atlas').getSourceImage() as HTMLImageElement;
  MOUNTAIN_SCENERY.forEach(m=>{const texture=this.textures.createCanvas(m.key,m.width,m.height)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(mountains,(m.cell%2)*mountains.width/2,Math.floor(m.cell/2)*mountains.height/2,mountains.width/2,mountains.height/2,0,0,m.width,m.height);texture.refresh();});
  const dense=this.textures.get('dense-atlas').getSourceImage() as HTMLImageElement;
@@ -85,6 +77,15 @@ export class FortressScene extends Phaser.Scene {
   ctx.drawImage(island,x,y,w,h,0,0,width,height);
   texture.refresh();
  }
+  this.legacyPrepared=true;
+ }
+ private async prepare(){
+  await openingImages(this.textures,(n,total)=>this.onStatus('準備圖像 '+n+' / '+total));
+  if(!this.marsh)await this.prepareLegacy();
+  this.onStatus('繪製地圖…');
+  // Allow the title screen to paint before generating the static terrain.
+  await new Promise<void>(resolve=>window.setTimeout(resolve,30));
+  villageArt(this);
  const heroAtlas=this.textures.get('dense-heroes-atlas').getSourceImage() as HTMLImageElement;
  heroDefinitions.forEach((_,i)=>{const texture=this.textures.createCanvas('dense-hero-'+i,96,132)!;texture.getContext().imageSmoothingEnabled=true;texture.getContext().imageSmoothingQuality='high';texture.getContext().drawImage(heroAtlas,(i%4)*heroAtlas.width/4,Math.floor(i/4)*heroAtlas.height/2,heroAtlas.width/4,heroAtlas.height/2,0,0,96,132);texture.refresh();});
  const shadow=this.textures.createCanvas('contact-shadow',128,64)!;
@@ -95,7 +96,7 @@ export class FortressScene extends Phaser.Scene {
  shade.fillStyle=gradient;shade.fillRect(0,0,128,128);shadow.refresh();
  this.input.addPointer(2);this.cameras.main.setBackgroundColor('#233e38');
  this.refreshTerrain();
- this.ghost=this.add.image(0,0,'island-farmland').setOrigin(.5,1).setAlpha(.67).setDepth(990).setVisible(false);
+ this.ghost=this.add.image(0,0,'land-farmland').setOrigin(.5,1).setAlpha(.67).setDepth(990).setVisible(false);
  this.plots=this.add.graphics().setDepth(-.7);
  this.marker=this.add.graphics().setDepth(1000);this.refreshBuildings();this.refreshParty();
  this.center();this.scale.on('resize',()=>this.center());this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{if(p.event?.target!==this.game.canvas)return;this.start={x:p.x,y:p.y};this.moved=false;this.pinch=0;});
@@ -107,12 +108,20 @@ export class FortressScene extends Phaser.Scene {
  refreshTerrain(){this.lastPreview="reset";this.selected=null;this.terrainObjects.forEach(o=>o.destroy());this.terrainObjects=[];if(this.textures.exists('ground'))this.textures.remove('ground');
  this.gridLayer?.destroy();
  this.gridLayer=new SurveyGrid(this);
- const ground=this.textures.createCanvas('ground',4096,2200)!;const ctx=ground.getContext();
+ // A read-only map need not retain CanvasTexture's extra 34 MiB pixel copy.
+ const ground=document.createElement('canvas');
+ ground.width=4096;ground.height=2200;
+ const ctx=ground.getContext('2d');
+ if(!ctx)throw Error('瀏覽器無法建立地圖畫布');
+ const publish=()=>{
+  this.gridLayer.finish();
+  this.textures.create('ground',ground)!.add('__BASE',0,0,0,ground.width,ground.height);
+  this.terrainObjects.push(this.add.image(0,0,'ground').setOrigin(0).setDepth(-1));
+ };
  if(this.marsh){
   this.snowy=!!this.world.date?.winter;
   paintMarsh(ctx,this.world,project,this.gridLayer,this.snowy);
-  this.gridLayer.finish();ground.refresh();
-  this.terrainObjects.push(this.add.image(0,0,'ground').setOrigin(0).setDepth(-1));
+  publish();
   return;
  }
  const materials=this.modern?makeTerrainMaterials(ctx):new Map<string,CanvasPattern>();if(!this.modern)for(const kind of ['plain','forest','hill','rock','road','river']){const swatch=document.createElement('canvas');swatch.width=32;swatch.height=16;const sc=swatch.getContext('2d')!;sc.fillStyle=kind==='river'?'#357b87':kind==='road'?'#b5a079':kind==='rock'?'#7a806b':'#778b49';sc.fillRect(0,0,32,16);sc.drawImage(this.textures.get(kind).getSourceImage() as HTMLImageElement,16,8,32,16,0,0,32,16);materials.set(kind,ctx.createPattern(swatch,'repeat')!);}
@@ -182,8 +191,7 @@ export class FortressScene extends Phaser.Scene {
    ctx.drawImage(this.textures.get(key).getSourceImage() as HTMLCanvasElement,p.x-size/2,p.y+22-size,size,size);
   }
  }
- this.gridLayer.finish();
- ground.refresh();this.terrainObjects.push(this.add.image(0,0,'ground').setOrigin(0).setDepth(-1));
+ publish();
  if(this.world.state.mapVersion===4){
   for(const [x,y,width] of ridges){
    const t=this.world.tile(x,y);
@@ -324,7 +332,7 @@ export class FortressScene extends Phaser.Scene {
    this.plots.fillPoints(diamond,true).strokePoints(diamond,true);
   }
  }
- update(_time:number,delta:number){this.elapsed+=Math.min(delta,250)*this.speed;while(this.elapsed>=100){this.world.advance(1);this.elapsed-=100;}
+ update(_time:number,delta:number){if(!this.marker)return;this.elapsed+=Math.min(delta,250)*this.speed;while(this.elapsed>=100){this.world.advance(1);this.elapsed-=100;}
  if(this.cast!==this.world)this.refreshParty();
  if(this.game.context instanceof CanvasRenderingContext2D)this.game.context.imageSmoothingQuality='medium';
  if(this.marsh&&this.snowy!==this.world.date?.winter){

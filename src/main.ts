@@ -22,6 +22,16 @@ let world=legacy?new World(undefined,debugParams.has('legacy4')?4:5):new World(u
 addCommandIcons();
 const scene=new FortressScene('fortress');scene.world=world;
 $<HTMLButtonElement>('start').disabled=true;$<HTMLButtonElement>('continue').disabled=true;let officers:Officers;
+function startupStatus(message:string){
+ if($('welcome').hidden)toast(message);
+ else $('startup').textContent=message;
+}
+scene.onStatus=startupStatus;
+scene.onFailure=error=>{
+ console.error(error);
+ $('startup').textContent='啟動失敗，請重新載入。';
+ $('retry').hidden=false;
+};
 scene.ready=()=>{
  officers=new Officers(scene,id=>{
   close();selectedHero=id;
@@ -29,6 +39,9 @@ scene.ready=()=>{
   openHero();
  });
  officers.update(world);
+ $('opening').dataset.initialized='true';
+ $('retry').hidden=true;
+ startupStatus('');
  $<HTMLButtonElement>('start').disabled=false;$<HTMLButtonElement>('continue').disabled=false;};
 // Avoid lower-edge WebGL clipping observed on short landscape viewports.
 const compactScreen=Math.min(window.innerWidth,window.innerHeight)<=500;
@@ -126,7 +139,25 @@ function enter(){
  $('grid').setAttribute('aria-pressed',String(scene.grid));
  officers.update(world);
  started=true;$('welcome').hidden=true;setSpeed(0);}
-async function load(backup=false){if(busy)return;busy=true;try{const next=await loadWorld(backup);world=next;scene.world=world;scene.refreshTerrain();scene.refreshBuildings();scene.center();close();enter();toast((world.state.mapVersion??1)>=5?'進度已載入，時間暫停':'進度已載入，保留原有地圖與名單。');}catch(e){toast((e as Error).message);}finally{busy=false;}}
+async function load(backup=false){
+ if(busy)return;
+ busy=true;
+ setSpeed(0);
+ const start=$<HTMLButtonElement>('start'),resume=$<HTMLButtonElement>('continue');
+ start.disabled=resume.disabled=true;
+ startupStatus('讀取存檔…');
+ try{
+  const next=await loadWorld(backup);
+  if(next.state.mapVersion!==6){
+   startupStatus('準備舊地圖…');
+   await scene.prepareLegacy();
+  }
+  // Retain the current world if reading the file or its artwork fails.
+  world=next;scene.world=world;scene.refreshTerrain();scene.refreshBuildings();scene.center();
+  close();enter();toast((world.state.mapVersion??1)>=5?'進度已載入，時間暫停':'進度已載入，保留原有地圖與名單。');
+ }catch(e){startupStatus((e as Error).message);}
+ finally{start.disabled=resume.disabled=false;busy=false;}
+}
 $('start').onclick=()=>{
  if(!legacy&&(world.state.choice?.period!==choice.period||world.state.choice?.leader!==choice.leader)){
   world=new World(undefined,5,{...choice});scene.world=world;
