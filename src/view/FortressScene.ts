@@ -1,3 +1,4 @@
+import {islandTexture,drawLake,terrainShadow,turfBank} from './IslandSurface';
 import {SurveyGrid} from './SurveyGrid';
 import {islandArt,crest} from '../data/islandArt';
 import {courtyards,villageKey} from '../data/courtyards';
@@ -13,7 +14,7 @@ import {heroDefinitions,SIZE,type BuildingKind} from '../data/rules';
 export const project=(x:number,y:number,z=0)=>({x:(x-y)*32+2048,y:(x+y)*16-z*16+80});
 export class FortressScene extends Phaser.Scene {
  private get modern(){return (this.world.state.mapVersion??1)>=4;}
- grid=true;
+ grid=false;
  private gridLayer!:SurveyGrid;
  private ghost!:Phaser.GameObjects.Image;
  private plots!:Phaser.GameObjects.Graphics;
@@ -74,11 +75,16 @@ export class FortressScene extends Phaser.Scene {
  const ground=this.textures.createCanvas('ground',4096,2200)!;const ctx=ground.getContext();
  const materials=this.modern?makeTerrainMaterials(ctx):new Map<string,CanvasPattern>();if(!this.modern)for(const kind of ['plain','forest','hill','rock','road','river']){const swatch=document.createElement('canvas');swatch.width=32;swatch.height=16;const sc=swatch.getContext('2d')!;sc.fillStyle=kind==='river'?'#357b87':kind==='road'?'#b5a079':kind==='rock'?'#7a806b':'#778b49';sc.fillRect(0,0,32,16);sc.drawImage(this.textures.get(kind).getSourceImage() as HTMLImageElement,16,8,32,16,0,0,32,16);materials.set(kind,ctx.createPattern(swatch,'repeat')!);}
 
+ const island=this.world.state.mapVersion===5;
+ if(island){
+  const meadow=islandTexture(ctx,false);
+  for(const key of ['plain','hill','river','forest','rock'])materials.set(key,meadow);
+ }
  for(const t of [...this.world.tiles].sort((a,b)=>a.x+a.y-b.x-b.y)){const p=project(t.x,t.y,t.z);const image=this.textures.get(t.kind).getSourceImage() as HTMLImageElement;
  // v3 uses shared corners for all land, so foothills and building ground meet continuously.
  if((this.world.state.mapVersion??1)>=3){const corner=(x:number,y:number)=>{const neighbors=[[x,y],[x-1,y],[x,y-1],[x-1,y-1]].filter(([xx,yy])=>xx>=0&&yy>=0&&xx<SIZE&&yy<SIZE).map(([xx,yy])=>this.world.tile(xx,yy));const z=neighbors.some(n=>n.kind==='river')?0:neighbors.reduce((a,n)=>a+n.z,0)/Math.max(1,neighbors.length);return project(x,y,z);};const points=[corner(t.x,t.y),corner(t.x+1,t.y),corner(t.x+1,t.y+1),corner(t.x,t.y+1)];const minX=Math.min(...points.map(v=>v.x)),minY=Math.min(...points.map(v=>v.y)),maxX=Math.max(...points.map(v=>v.x)),maxY=Math.max(...points.map(v=>v.y));ctx.save();ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();ctx.fillStyle=t.kind==='river'?'#357b87':t.kind==='road'?'#b5a079':t.kind==='rock'?'#7a806b':'#778b49';ctx.fill();ctx.strokeStyle=this.world.state.mapVersion===5?materials.get(t.kind)!:ctx.fillStyle;ctx.lineWidth=1;ctx.stroke();ctx.clip();ctx.fillStyle=materials.get(t.kind)!;ctx.fill();
  if(t.kind!=='rock')this.gridLayer.add(t.x,t.y,points);
- if(this.modern)finishSurface(ctx,t,points,(x,y)=>this.world.tile(x,y));
+ if(this.modern&&(!island||t.kind==='road'))finishSurface(ctx,t,points,(x,y)=>this.world.tile(x,y));
  ctx.restore();
  continue;}
  // Natural mountains use a continuous corner mesh, avoiding stair-step cubes.
@@ -108,7 +114,11 @@ export class FortressScene extends Phaser.Scene {
    ctx.drawImage(leaf,p.x-size/2+(n%19-9),p.y+23-size,size,size);
   }
  }
- if(this.world.state.mapVersion===5){
+ if(island){
+  for(const t of this.world.tiles){
+   if(t.kind==='rock'||t.kind==='road')terrainShadow(ctx,project(t.x,t.y,t.z),t.kind==='rock');
+  }
+  drawLake(ctx,this.world.tiles,islandTexture(ctx,true),project);
   for(const t of this.world.tiles){
    if(t.kind!=='plain'&&t.kind!=='road')continue;
    const p=project(t.x,t.y,t.z);
@@ -118,16 +128,13 @@ export class FortressScene extends Phaser.Scene {
      terrace(ctx,project(t.x,t.y+1,t.z),t.kind==='road'||next.kind==='road');
     }else{
      const edge=project(t.x,t.y+1,t.z);
-     ctx.save();ctx.translate(edge.x,edge.y);ctx.transform(1,.5,0,1,0,0);
-     const slope=ctx.createLinearGradient(0,-5,0,24);
-     slope.addColorStop(0,'#b5bd6633');slope.addColorStop(.65,'#30472099');slope.addColorStop(1,'#2a411800');
-     ctx.fillStyle=slope;ctx.fillRect(0,-5,32,29);ctx.restore();
+     turfBank(ctx,edge);
     }
    }
    // Small, non-blocking grass on building land. Keep taller plants on the shore.
    const seed=(t.x*113+t.y*71+t.x*t.y*3)%97;
    const bank=this.world.near(t.x,t.y,'river',1);
-   if(t.kind==='road'||this.world.at(t.x,t.y)||seed>(bank?68:3)||t.y===29||t.y===25)continue;
+   if(t.kind==='road'||this.world.at(t.x,t.y)||seed>(bank?72:6)||t.y===29||t.y===25)continue;
    const key=bank?['village-willow','village-pine','village-blossom','undergrowth'][seed%4]:'undergrowth';
    const size=bank?29+seed%23:17+seed%7;
    ctx.drawImage(this.textures.get(key).getSourceImage() as HTMLCanvasElement,p.x-size/2,p.y+22-size,size,size);
@@ -246,7 +253,7 @@ export class FortressScene extends Phaser.Scene {
   this.lastPreview=key;
   this.plots.clear();
   if(!this.preview)return;
-  this.plots.fillStyle(0x65ffaf,.18).lineStyle(1,0xd5ffac,.5);
+  this.plots.fillStyle(0x8ce89d,.23).lineStyle(.8,0xe1f3b8,.28);
   for(const {x,y,z} of this.world.tiles){
    if(this.world.canBuild(this.preview,x,y))continue;
    const p=project(x,y,z);
