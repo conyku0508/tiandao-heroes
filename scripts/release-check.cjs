@@ -6,15 +6,16 @@ const assert=require('node:assert/strict');
  try{
   const p=await browser.newPage({viewport:{width:844,height:360},deviceScaleFactor:2,hasTouch:true});
   const errors=[],atlases=new Set();
+  await p.route(/\.(webp|png)$/,route=>{atlases.add(route.request().url());return route.abort()});
   p.on('pageerror',e=>errors.push(e.message));
   p.on('response',res=>{
    if(res.status()>=400)errors.push(res.url()+' '+res.status());
-   if(res.url().endsWith('.webp'))atlases.add(res.url());
+   if(res.url().endsWith('.webp')||res.url().endsWith('.png'))atlases.add(res.url());
   });
   await p.goto('http://127.0.0.1:4173/tiandao-heroes/');
   await p.waitForFunction(()=>!document.querySelector('#start').disabled);
   assert.ok(await p.evaluate(()=>!window.__game));
-  assert.equal(atlases.size,12);
+  assert.equal(atlases.size,0);
   const shot=async name=>{await p.waitForTimeout(450);await p.screenshot({path:'/workspace/marsh-'+name+'.png'})};
   await shot('opening');
   await p.tap('#start');
@@ -38,6 +39,6 @@ const assert=require('node:assert/strict');
   await p.tap('#start');await shot('spring');
   assert.equal(await p.locator('#site-name').textContent(),'少華山');
   assert.deepEqual(errors,[]);
-  console.log('PASS bundled WebP, 2x landscape, chapter switch, Wu Yong, report and save');
+  console.log('PASS without external images, 2x landscape, chapter switch, Wu Yong, report and save');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

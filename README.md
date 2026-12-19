@@ -2,9 +2,15 @@
 
 原創 H5 山寨經營原型。Phaser 3 + TypeScript + Vite，手機橫屏優先。
 
+## v8.1 啟動修正
+
+劇本畫面載入後，新局與第八版存檔使用隨程式提供的圖集。開啟舊地圖時才會要求舊素材。無法讀取時可直接再按「讀取存檔」，進度仍保存在原瀏覽器。請避免清除網站資料。
+
+啟動 npm run preview 後，執行 node scripts/release-check.cjs 驗證阻擋外部圖片時仍可進入遊戲。執行 node --require tsx/cjs scripts/startup-check.cjs 驗證舊圖逾時、原存檔保留與重試。測試使用獨立瀏覽器環境。
+
 ## 第八版水滸聚義
 
-[立即試玩](https://conyku0508.github.io/tiandao-heroes/?v=8) · [劇本、來源與驗收說明](docs/WATER-MARGIN-8.md)
+[立即試玩](https://conyku0508.github.io/tiandao-heroes/?v=8.1) · [劇本、來源與驗收說明](docs/WATER-MARGIN-8.md)
 
 橫屏選擇時期與首領。預設 1106 年晁蓋，冬季梁山泊。試玩春景可選 1101 年史進。1121 年宋江有 108 名可派工人物。新局為單寨經營原型，32 組專屬肖像與造型，其餘共用部分圖像。舊進度可直接讀檔。手動存檔沿用一欄。
 

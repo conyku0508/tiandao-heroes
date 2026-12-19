@@ -1,7 +1,8 @@
+import {leaderSheet} from '../services/art';
 import {chapters,type Choice} from '../data/chapters';
 
 export function chapterMenu(root:HTMLElement,initial:Choice){
- root.style.setProperty('--leaders','url("'+import.meta.env.BASE_URL+'assets/chiefs.'+(import.meta.env.PROD?'webp':'png')+'")');
+ root.style.setProperty('--leaders','url("'+leaderSheet+'")');
  const period=root.querySelector<HTMLElement>('#periods')!;
  const options=root.querySelector<HTMLElement>('#leaders')!;
  const bio=root.querySelector<HTMLElement>('#biography')!;
