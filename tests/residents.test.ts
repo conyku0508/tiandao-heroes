@@ -40,3 +40,11 @@ test('road and market placement bonuses require completed neighbours',()=>{
  assert.equal(w.yield(farm),before);assert.equal(w.yield(market),0);
  market.progress=1;assert.ok(w.yield(farm)>before);w.build("road",24,28);const road=w.at(24,28)!;assert.equal(w.siteBonus("market",24,29).road,false);road.progress=1;assert.ok(w.siteBonus('market',24,29).road);
 });
+test('only the unplaced household leaves when capacity falls one short',()=>{
+ const s=validateSave({...new World().state,ruleset:'prototype-2',population:2001});
+ assert.equal(settled(s),2000);
+ settleDay(s);
+ assert.equal(s.population,2000);
+ assert.equal(settled(s),2000);
+ assert.equal(populationDay(s).delta,0);
+});

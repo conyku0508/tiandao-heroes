@@ -35,7 +35,8 @@ export function populationDay(s:State){
  const satisfaction=food===0?Math.max(0,s.satisfaction-2):Math.min(100,s.satisfaction+(s.tax>25?-1:.2));
  const capacity=s.buildings.filter(acceptsResidents).length*residentLimit;
  const cause=food===0?'缺糧':s.population>capacity?'缺少安置設施':s.tax>25?'稅率偏高':satisfaction<=60?'民心偏低':s.population===capacity?'設施已滿':'糧足民安';
- const delta=food===0||s.population>capacity?-Math.min(4,s.population):
+ const delta=food===0?-Math.min(4,s.population):
+  s.population>capacity?-Math.min(4,s.population-capacity):
   satisfaction>60&&s.tax<=25?Math.min(2,capacity-s.population):0;
  return {food,satisfaction,delta,cause};
 }
