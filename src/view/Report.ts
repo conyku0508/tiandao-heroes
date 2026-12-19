@@ -68,7 +68,7 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
    const forecasts=homes.map(b=>production(world,b));
    const next=Math.min(...forecasts.map(p=>p.left));
    const totals=(grain:boolean)=>forecasts.filter(p=>p.left===next&&p.grain===grain).reduce((n,p)=>n+p.qty,0);
-   content=row('主要設施',used+' / '+RULES.facilityLimit)+
+   content=row('主要設施',used+' / '+world.facilityLimit)+
     row('已派工 ／ 好漢',s.heroes.filter(h=>h.target!==null).length+' / '+s.heroes.length)+
     (homes.length?row(next+' 日後預估','糧 +'+totals(true)+'　金 +'+totals(false)):'')+
     '<div class="ledger-head">設施 · 點選定位<span>住民　派工　規模</span></div>'+
