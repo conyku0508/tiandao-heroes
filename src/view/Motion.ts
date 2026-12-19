@@ -6,12 +6,13 @@ const ink='#301f23',brass='#ffc960',skin='#f2ad73',steel='#d2edf1';
 const coats=['#bd6d28','#384972','#76513e','#9d3630','#31446a','#c78832','#2f635f','#765596','#484678','#a33129','#794627','#994534','#275e50','#a12626','#395080','#49567a'];
 export class Motion {
  private stamps:string[]=[];
- draw(scene:Phaser.Scene,id:number,base:string,job:Activity,frame:number){
-  const key='actor-'+id,stamp=base+job+frame;
+ draw(scene:Phaser.Scene,id:number,base:string,job:Activity,frame:number,left:boolean){
+  const key='actor-'+id,stamp=base+job+frame+String(left);
   if(this.stamps[id]===stamp)return key;
   const tex=scene.textures.exists(key)?scene.textures.get(key) as Phaser.Textures.CanvasTexture:scene.textures.createCanvas(key,208,120)!;
   const c=tex.getContext();
   c.clearRect(0,0,208,120);c.save();c.scale(2,2);c.translate(32,52);
+  if(left)c.scale(-1,1);
   const image=scene.textures.get(base).getSourceImage() as HTMLCanvasElement;
   const coat=coats[Number(base.match(/\d+$/)?.[0])%16]||coats[2];
   const a=frame*Math.PI/6,s=Math.sin(a),v=Math.cos(a),hit=(1-v)*.5;
@@ -50,11 +51,13 @@ export class Motion {
   function arm(side:number,x:number,y:number){
    const sx=lean+side*6,sy=bob-19,ex=(sx+x)*.5+side*2,ey=(sy+y)*.5+2;
    line(ink,7,sx,sy,ex,ey,x,y);line(coat,5.2,sx,sy,ex,ey,x,y);
+   line('#ffffff55',1.3,sx-1,sy-1,ex-1,ey-1);
+   line('#1f131855',1,sx+1,sy+1,ex+1,ey+1);
    line(brass,1.2,ex-1,ey-1,ex+1,ey+1);
    oval(x,y,2.4,2.2,skin);
   }
   let x=10+lean,y=-12+bob;
-  if(walk||idle){x+=s*(walk?8:3);y-=Math.abs(s)*3;}
+  if(walk||idle){x+=s*(walk?8:2);y-=Math.abs(s)*3;if(idle)y+=2;}
   if(strike||dig||slash){
    x=11+8*hit;y=-25+14*hit;
    const angle=-1.94+hit*(slash?2.28:2.5);
@@ -82,11 +85,19 @@ export class Motion {
     const dx=j*3-5;line(dig?'#795432':'#fff5a0',1.8,u+dx,z-4-j%3,u+dx*1.6,z-7-j%3*3);
    }
   }else if(job==='fish'){
-   const u=33+7*s,z=-32+v*8;
-   shaft(6,-10,u,z);line('#f6faff',.9,u,z,44,-6+v*5);
-   oval(44,-6+v*5,2,2,'#fa5238');
-   oval(44,-1,6+4*hit,2,'#479eba99','#e0ffff');
-   if(v<-.25){oval(43,-8+v*5,4,2,steel);line(steel,2,46,-8+v*5,48,-11+v*5);}
+   // A shore crew can stand on either bank. Lift the catch into a tub
+   // at their feet instead of casting the line onto an adjacent road.
+   x=11+3*s;y=-15-6*hit;
+   const u=27+4*s,z=-8-13*hit;
+   shaft(x-4,y-1,u,z);
+   for(const dx of [-6,-3,0,3,6])line('#624634',1,u+dx,z,u+dx*.5,z+5);
+   oval(u,z,7,2,'#5e999c','#493324');
+   line('#704424',7,18,-4,32,-4);
+   for(let i=0;i<6;i++)line('#d29a60',1,18+i*3,-6,19+i*2.6,-1);
+   oval(25,-8,10,3,'#479eba','#6d4223');
+   oval(u,z-2,4,2,steel);line(steel,2,u+4,z-2,u+6,z-4);
+   oval(u-2,z-2,.5,.5,ink);
+   if(hit>.45)for(let j=0;j<3;j++)line('#d6fdff',1,u-4+j*4,z+4+j,u-4+j*4,z+6+j);
   }else if(bow){
    x=17;y=-17;
    line(ink,3,17,-27,21,-22,22,-17,21,-12,17,-7);
@@ -117,7 +128,7 @@ export class Motion {
    line(steel,1.7,-10,3,-14,2,-15,0);c.restore();
   }
   arm(1,x,y);
-  arm(-1,bow?frame<6?14-frame*2:12:dig||strike||slash?x-6:-10+lean-s*(walk?8:3),bow?-17:dig||strike||slash?y+3:-12+bob-2*Math.abs(s));
+  arm(-1,bow?frame<6?14-frame*2:12:dig||strike||slash?x-6:-10+lean-s*(walk?8:2),bow?-17:dig||strike||slash?y+3:(idle?-10:-12)+bob-2*Math.abs(s));
   c.restore();tex.refresh();this.stamps[id]=stamp;
   return key;
  }

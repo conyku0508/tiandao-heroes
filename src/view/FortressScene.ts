@@ -368,7 +368,7 @@ export class FortressScene extends Phaser.Scene {
   const cue=job+Math.floor(phase+.5);
   if(this.speed&&job!=='idle'&&this.cues[h.id]!==cue)this.onBeat(job);
   this.cues[h.id]=cue;
-  const key=boat?'boat':this.motion.draw(this,h.id,this.heroTexture(h.id),job,frame);
+  const key=boat?'boat':this.motion.draw(this,h.id,this.heroTexture(h.id),job,frame,left);
   if(sprite.texture.key!==key)sprite.setTexture(key);
   const scale=boat?1:(this.marsh&&h.id!==0?.45:.52);
   sprite.setOrigin(boat?.5:32/104,boat?1:52/60).setScale(scale)
