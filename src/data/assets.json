@@ -379,5 +379,16 @@
     "status": "temporary",
     "path": "assets/island.png",
     "manifest": "src/data/islandArt.ts"
+  },
+  {
+    "id": "officers",
+    "version": "0.8.0",
+    "source": "Original image_gen portrait atlas for the eight fictional heroes",
+    "license": "Original generated design",
+    "status": "temporary",
+    "path": "assets/officers.png",
+    "columns": 4,
+    "rows": 2,
+    "manifest": "src/view/HeroPortrait.ts"
   }
 ]

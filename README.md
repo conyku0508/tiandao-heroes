@@ -2,7 +2,16 @@
 
 原創 H5 山寨經營原型。Phaser 3 + TypeScript + Vite，手機橫屏優先。
 
-## 體驗第一版
+## 第六版手機指令
+
+[需求重整與驗收](docs/REPLAN-6.md) · [試玩](https://conyku0508.github.io/tiandao-heroes/?v=6)
+
+- 點下方頭像定位，綠點代表空閒，橙點代表已接令。選「營建」後點設施與空地，確認後該名好漢直接接手。選「派工」後點已有設施。點「休息」停止工作。暫停時可先下令，再按 1×、2× 或 4×。
+- 上方「營建」可先放設施後選人。「好漢」支援勾選多人。「寨務」可調稅率、查事件與人口容量。
+- 點「地格」切換地形格線。選址時改顯示綠色合法起點與金框地基。點左邊的百分比可輪換 35%、50%、75%、100%、150%。遠景自動隱藏格線。
+- 地圖沿用 v5，不需另開新局。手動存檔只有一欄，儲存會取代原進度。
+
+## 本機啟動
 
 Node.js 22.12+ 或24：
 
@@ -13,7 +22,7 @@ npm run dev
 
 開啟 http://localhost:5173/tiandao-heroes/ 。同網路手機可使用開發機IP與5173連接埠（需允許防火牆）。雲端工作區的localhost不能當作公開手機網址。
 
-進入山寨 → 內政 → 耕地 → 點空地 → 確認 → 指派好漢 → 勾選人物 → 確認派工 → 1×或4× → 觀察施工與收成 → 存檔。重新開啟同來源網頁後選「讀取存檔」。存檔保存在目前瀏覽器IndexedDB，跨裝置不會同步。
+進入山寨 → 營建 → 耕地 → 點空地 → 確認 → 指派好漢 → 勾選人物 → 確認派工 → 1×或4× → 觀察施工與收成 → 存檔。重新開啟同來源網頁後選「讀取存檔」。存檔保存在目前瀏覽器IndexedDB，跨裝置不會同步。
 
 地圖可拖曳、雙指縮放、滾輪縮放；點人物或建築顯示面板。手機直向會顯示旋轉提示。時間暫停時可下令，離開分頁自動暫停。
 
@@ -35,7 +44,7 @@ npm run dev
 
 ## 測試
 
-`npm run typecheck`、`npm test`、`npm run build`。新局觸控檢查用 node scripts/island-check.cjs。舊圖回歸檢查用 node scripts/dense-art-check.cjs、node scripts/classic-ui-check.cjs。啟動dev後執行 `node scripts/browser-check.cjs` 進行Chromium流程測試；預設 `/usr/bin/chromium`，可設CHROMIUM_PATH。測試專用狀態入口僅DEV且網址帶?test時啟用，production不提供。
+`npm run typecheck`、`npm test`、`npm run build`。手機指令測試用 node scripts/commands-check.cjs，新局觸控檢查用 node scripts/island-check.cjs。舊圖回歸檢查用 node scripts/dense-art-check.cjs、node scripts/classic-ui-check.cjs。啟動dev後執行 `node scripts/browser-check.cjs` 進行Chromium流程測試；預設 `/usr/bin/chromium`，可設CHROMIUM_PATH。測試專用狀態入口僅DEV且網址帶?test時啟用，production不提供。
 
 ## 部署
 
@@ -49,4 +58,4 @@ PR/push CI執行npm ci、型別檢查、測試和build，提供dist artifact下�
 
 ## 經典介面更新
 
-上方內政／人物／情報與存讀檔選單、灰色藍標題浮窗、底部事件及右下可操作小地圖。新局為環水主島 v5，v1/v2/v3/v4 舊存檔保留各自地形。查核來源與差異見 [CLASSIC-UI-REFERENCE](docs/CLASSIC-UI-REFERENCE.md)。
+上方營建／好漢／寨務與存讀檔選單、右側人物窗、底部肖像及右下可操作小地圖。新局為環水主島 v5，v1/v2/v3/v4 舊存檔保留各自地形。查核來源與差異見 [CLASSIC-UI-REFERENCE](docs/CLASSIC-UI-REFERENCE.md)。
