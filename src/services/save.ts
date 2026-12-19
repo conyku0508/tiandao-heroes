@@ -1,3 +1,4 @@
+import {fieldDuration} from '../systems/activity';
 import {opening,roster} from '../data/chapters';
 import {initializeResidents,acceptsResidents,residentLimit,settled} from '../systems/residents';
 import {World,type State} from '../systems/world';
@@ -18,6 +19,21 @@ export function validateSave(value:unknown):State {
  const position=(p:{x:number;y:number})=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE;
  if(s.buildings.length>4096||new Set(s.buildings.map(b=>b.id)).size!==s.buildings.length||!s.buildings.every(b=>Number.isInteger(b.id)&&b.id>0&&b.id<s.nextId&&b.kind in definitions&&position(b)&&finite(b.progress)&&b.progress<=1&&finite(b.scale)&&[1,2,3].includes(b.level)))throw Error('建築存檔損毀');
  if(new Set(s.heroes.map(h=>h.id)).size!==people.length||!s.heroes.every((h,i)=>h.id===i&&people[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=people[h.id].health&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
+ const cell=(i:number)=>Number.isInteger(i)&&i>=0&&i<SIZE*SIZE;
+ if(s.cleared!==undefined&&(!Array.isArray(s.cleared)||!s.cleared.every(cell)||new Set(s.cleared).size!==s.cleared.length))throw Error('整地紀錄損毀');
+ if([s.weapons,s.forgeTicks].some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0))||(s.forgeTicks??0)>=RULES.dayTicks)throw Error('鍛造紀錄損毀');
+ const active=new Set<number>();
+ for(const h of s.heroes){
+  const f=h.field;
+  if(f===undefined)continue;
+  if(!f||!['hunt','clear'].includes(f.kind)||h.target!==null||!cell(f.tile)||active.has(f.tile)||
+    (h.path.at(-1)??(h.y*SIZE+h.x))!==f.tile||!Number.isInteger(f.progress)||f.progress<0||f.progress>=fieldDuration[f.kind])throw Error('林地派工資料損毀');
+  active.add(f.tile);
+ }
+ if(active.size){
+  const world=new World(s);
+  for(const i of active)if(world.tiles[i].kind!=='forest'||world.at(i%SIZE,Math.floor(i/SIZE)))throw Error('林地位置損毀');
+ }
  if(!Number.isSafeInteger(s.population))throw Error('人口資料損毀');
  if(legacy)initializeResidents(s);
  if(s.buildings.some(b=>!Number.isInteger(b.residents)||b.residents<0||b.residents>(acceptsResidents(b)?residentLimit:0))||settled(s)>s.population)throw Error('住民資料損毀');
