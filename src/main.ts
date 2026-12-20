@@ -229,7 +229,7 @@ function enter(){
  $('grid').setAttribute('aria-pressed',String(scene.grid));
  officers.update(world);
  started=true;$('welcome').hidden=true;setSpeed(0);}
-async function load(backup=false){
+async function load(backup:boolean|'stats'=false){
  if(busy)return;
  busy=true;
  setSpeed(0);
@@ -256,8 +256,8 @@ $('start').onclick=()=>{
  enter();
 };$('continue').onclick=()=>load();
 $('toolbar').onclick=async e=>{const action=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;if(!action)return;close();if(action==='build'){scene.selected=null;openBuild();}if(action==='sound')soundPanel();if(action==='heroes'){assigning=false;openHeroes();}if(action==='overview')overview();if(action==='help'){setSpeed(0);if(world.state.choice)council(world,scene,()=>help(),()=>saveWorld(world));else help();}if(action==='save'&&!busy){busy=true;try{await saveWorld(world);toast('已儲存至此瀏覽器（IndexedDB）');}catch{toast('儲存失敗，請確認瀏覽器儲存權限');}finally{busy=false;}}if(action==='load'){mode='load';heading('讀取進度','讀檔會取代目前尚未儲存的進度。');panel.insertAdjacentHTML('beforeend','<button id="confirm-load" class="primary wide">確認讀取</button>');$('confirm-load').onclick=()=>load();
- panel.insertAdjacentHTML('beforeend','<button id="backup" class="wide">從舊制備份重新轉換</button><p>首次讀取或覆蓋舊檔前，自動備份原始進度。重新轉換只替換畫面中的進度，按存檔才寫入。</p>');
- $('backup').onclick=()=>load(true);}};
+ panel.insertAdjacentHTML('beforeend','<button id="ratings-backup" class="wide">讀取 v14 備份</button><button id="backup" class="wide">從舊制備份重新轉換</button><p>首次讀取或覆蓋舊檔前，自動備份原始進度。重新轉換只替換畫面中的進度，按存檔才寫入。</p>');
+ $('ratings-backup').onclick=()=>load('stats');$('backup').onclick=()=>load(true);}};
 $('collapse').onclick=()=>document.querySelector('footer')!.classList.toggle('collapsed');$('zoom-in').onclick=()=>scene.zoomAt(scene.zoom*1.2);$('zoom-out').onclick=()=>scene.zoomAt(scene.zoom/1.2);$('center').onclick=()=>scene.center();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setSpeed(0);});
 let lastVisual='';setInterval(()=>{if(scene.marker&&officers){

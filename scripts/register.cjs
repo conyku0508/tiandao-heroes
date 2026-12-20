@@ -9,6 +9,7 @@ const {chromium}=require('playwright');
   await p.waitForFunction(()=>window.__game?.scene.marker,undefined,{timeout:60000});
   const cards=await p.evaluate(async()=>{
    const {catalogue}=await import('./src/data/chapters.ts');
+   const {assessment,attributes}=await import('./src/data/people.ts');
    const {Motion}=await import('./src/view/Motion.ts');
    const {faceKey,costume}=await import('./src/view/Insignia.ts');
    const {scene,game}=__game;
@@ -21,21 +22,25 @@ const {chromium}=require('playwright');
     const key=motion.draw(scene,500,faceKey(d.name,d.portrait),'idle',0,false,d.name);
     const pic=document.createElement('canvas');pic.width=120;pic.height=116;
     pic.getContext('2d').drawImage(scene.textures.get(key).getSourceImage(),-4,0,208,120);
-    return {...costume(d.name),...d,full:key.startsWith('figure-'),img:pic.toDataURL()};
+    const meta=assessment(d.name);
+    const values=attributes.map((k,i)=>d[k]+(meta.estimated[i]?'＊':''));
+    return {...costume(d.name),...d,...meta,values,full:key.startsWith('figure-'),img:pic.toDataURL()};
    });
   });
   const html=cards.map((d,i)=>`
-  <article><aside><img src="${d.img}"><small>${d.full?'整身新繪':d.serial<=118?d.hat+' · '+d.gear:'職業共用款'}</small></aside>
+  <article><aside><img src="${d.img}"><small>${d.full?'人物繪像':d.serial<=118?d.hat+' · '+d.gear:'職業共用款'}</small></aside>
    <div><label>${String(i+1).padStart(3,'0')}　${d.alias}</label>
     <h2>${d.name} <em>${d.profession}</em></h2>
     <p>${d.bio}</p>
-    <footer>臂 ${d.strength}　技 ${d.skill}　智 ${d.intelligence}　體 ${d.health}<br>${d.honour!=null?'忠義 '+d.honour+'　仁愛 '+d.kindness+'　勇氣 '+d.bravery+'<br>':''}<b>${d.reference??(d.provisional?'四項暫定':'青衫攻略')}</b></footer>
+    <footer>臂 ${d.values[0]}　技 ${d.values[1]}　智 ${d.values[2]}　體 ${d.values[3]}<br>
+    忠義 ${d.values[4]}　仁愛 ${d.values[5]}　勇氣 ${d.values[6]}<br>
+    <b>${d.reference??(d.provisional?d.basis:'青衫攻略')}　${d.reading}</b><br>${d.reason}</footer>
    </div></article>`);
   const pages=[];
   for(let i=0;i<html.length;i+=6)pages.push(`<section>
-   <header><div>天導群英錄　／　人物圖鑑　<span>外觀審閱稿　V14</span></div><strong>${String(1+i/6).padStart(2,'0')} / ${Math.ceil(html.length/6)}</strong></header>
+   <header><div>天導群英錄　／　人物圖鑑　<span>人物評定　V15</span></div><strong>${String(1+i/6).padStart(2,'0')} / ${Math.ceil(html.length/6)}</strong></header>
    <main>${html.slice(i,i+6).join('')}</main>
-   <summary>臂力、技能、智力、體力採百分制。數據取自青衫、Poins、Wiki3 及人物截圖。未查得的能力標為暫定，德性缺值從略。<br>
+   <summary>臂力、技能、智力、體力採百分制。數據取自青衫、Poins、Wiki3 及人物截圖。＊為暫定推估，回次供延伸閱讀。<br>
    350 人各有整身圖，工作與交鋒共用本人的造型。圖鑑不代表劇本皆可招募。名冊參照《水滸傳》及維基百科〈水滸傳角色列表〉。</summary>
   </section>`);
   const doc=await b.newPage();
