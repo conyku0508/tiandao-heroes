@@ -1,4 +1,5 @@
-import {drawFigure,hasFigure} from './FullFigure';
+import {perform} from './Performance';
+import {ready,loadFigures,hasFigure} from './FullFigure';
 import {headwear,outfit,implement,animal,costume} from './Insignia';
 import type {Beast} from '../systems/duties';
 import type {Activity} from '../systems/activity';
@@ -10,12 +11,18 @@ export class Motion {
  private stamps:string[]=[];
  draw(scene:Phaser.Scene,id:number,base:string,job:Activity,frame:number,left:boolean,name:string,kind:Beast='狼'){
   const ratio=hasFigure(name)?4:2;
-  const key=(ratio===4?'figure-':'actor-')+id,stamp=name+kind+base+job+frame+String(left);
+  const illustrated=ratio===4&&ready(scene,name);
+  if(ratio===4&&!illustrated)void loadFigures(scene,[name]);
+  const key=(ratio===4?'figure-':'actor-')+id,stamp=name+kind+base+job+frame+String(left)+illustrated;
   if(this.stamps[id]===stamp)return key;
   const tex=scene.textures.exists(key)?scene.textures.get(key) as Phaser.Textures.CanvasTexture:scene.textures.createCanvas(key,104*ratio,60*ratio)!;
   const c=tex.getContext();
   c.clearRect(0,0,104*ratio,60*ratio);c.save();c.scale(ratio,ratio);c.translate(32,52);
   if(left)c.scale(-1,1);
+  if(illustrated){
+   perform(scene,c,name,job,frame,kind);
+   c.restore();tex.refresh();this.stamps[id]=stamp;return key;
+  }
   const image=scene.textures.get(base).getSourceImage() as HTMLCanvasElement;
   const d=costume(name),coat=d.coat;
   const a=frame*Math.PI/6,s=Math.sin(a),v=Math.cos(a),hit=(1-v)*.5;
@@ -36,9 +43,6 @@ export class Motion {
   };
   const bob=walk?-2*Math.abs(v):dig||strike||slash?hit*3:-1.5*hit;
   const lean=dig||strike||slash?hit*4:walk?2:s*.8;
-  if((idle||walk)&&drawFigure(scene,c,name,walk,s,v)){
-   c.restore();tex.refresh();this.stamps[id]=stamp;return key;
-  }
   oval(0,-1,14,3,'#21191b66','#0000');
   for(const side of [-1,1]){
    const foot=side*(4+s*(walk?7:idle?.9:1)),lift=Math.max(0,side*v)*(walk?5:idle?2:1);

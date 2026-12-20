@@ -13,6 +13,9 @@ const {chromium}=require('playwright');
    const {faceKey,costume}=await import('./src/view/Insignia.ts');
    const {scene,game}=__game;
    game.loop.sleep();
+   const {loadFigures,ready}=await import('./src/view/FullFigure.ts');
+   await loadFigures(scene,catalogue().map(d=>d.name));
+   if(!catalogue().every(d=>ready(scene,d.name)))throw Error('missing art');
    const motion=new Motion();
    return catalogue().map(d=>{
     const key=motion.draw(scene,500,faceKey(d.name,d.portrait),'idle',0,false,d.name);
@@ -30,10 +33,10 @@ const {chromium}=require('playwright');
    </div></article>`);
   const pages=[];
   for(let i=0;i<html.length;i+=6)pages.push(`<section>
-   <header><div>天導群英錄　／　人物圖鑑　<span>外觀審閱稿　V13</span></div><strong>${String(1+i/6).padStart(2,'0')} / ${Math.ceil(html.length/6)}</strong></header>
+   <header><div>天導群英錄　／　人物圖鑑　<span>外觀審閱稿　V14</span></div><strong>${String(1+i/6).padStart(2,'0')} / ${Math.ceil(html.length/6)}</strong></header>
    <main>${html.slice(i,i+6).join('')}</main>
    <summary>臂力、技能、智力、體力採百分制。數據取自青衫、Poins、Wiki3 及人物截圖。未查得的能力標為暫定，德性缺值從略。<br>
-   48 人採整身新繪，其他沿用個別裝束或職業樣式。圖鑑不代表劇本皆可招募。名冊參照《水滸傳》及維基百科〈水滸傳角色列表〉。</summary>
+   350 人各有整身圖，工作與交鋒共用本人的造型。圖鑑不代表劇本皆可招募。名冊參照《水滸傳》及維基百科〈水滸傳角色列表〉。</summary>
   </section>`);
   const doc=await b.newPage();
   await doc.setContent(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><style>
@@ -52,6 +55,6 @@ const {chromium}=require('playwright');
   </style><body>${pages.join('')}</body></html>`);
   await doc.evaluate(()=>document.fonts.ready);
   await doc.pdf({path:process.argv[2]||'/tmp/Water-Margin.pdf',preferCSSPageSize:true,printBackground:true});
-  console.log(cards.length,'records',new Set(cards.slice(0,118).map(d=>d.img)).size,'distinct featured sprites');
+  console.log(cards.length,'records',new Set(cards.map(d=>d.img)).size,'distinct featured sprites');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

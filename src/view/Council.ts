@@ -1,8 +1,9 @@
+import {gallery,clash} from './Showcase';
 import {goods,order,stock,guests,fee,regions,day,targets,moves,fresh,expired,type Good,type Order} from '../systems/campaign';
 import type {World} from '../systems/world';
 import {definitions} from '../data/rules';
 
-export function council(w:World,guide:()=>void,save:()=>Promise<void>){
+export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promise<void>){
  const dialog=document.createElement('dialog');
  dialog.id='council';
  const s=w.state;
@@ -36,12 +37,13 @@ export function council(w:World,guide:()=>void,save:()=>Promise<void>){
    el.onchange=()=>{change(el.selectedIndex);draw()};pane.append(el);
   }
   for(const name of tabs)button(name,()=>{page=name;draw()},side).classList.toggle('primary',name===page);
+  if(!battle)button('圖鑑',()=>{page='圖鑑';draw()},side).classList.toggle('primary',page==='圖鑑');
   button('說明',()=>{dialog.close();guide()},side);
   button('手冊',()=>window.open(import.meta.env.BASE_URL+'manual.html','_blank','noopener'),side);
   button('存檔',async()=>{try{await save();draw('已存檔')}catch{draw('存檔失敗')}},side);
   const d=w.people[person];
   const choose=()=>select('選擇好漢',w.people.map((p,i)=>p.name+' · '+p.profession+' · '+s.heroes[i].status),person,i=>person=i);
-  if(page==='人事'){
+  if(page==='圖鑑'){gallery(scene,pane,d.name)}else if(page==='人事'){
    line('流浪好漢 · 點選支付聘金。每日輪替，酒館與民望可降低聘金。');
    const list=guests(w);if(!list.length)line('一百零八人已聚齊');
    for(const p of list)run('錄用 '+p.name+' · '+p.profession+'　金 '+fee(w,p),{type:'hire',name:p.name});
@@ -86,6 +88,7 @@ export function council(w:World,guide:()=>void,save:()=>Promise<void>){
    select('戰術',Array.from(moves),0,()=>{});
    const tactics=pane.querySelector('select')!;
    tactics.onchange=null;
+   clash(scene,pane,w.people[battle.id].name,battle.target,()=>moves[tactics.selectedIndex]);
    button('執行戰術',()=>{const result=order(w,{type:'fight',move:moves[tactics.selectedIndex]});if(!c.battle)page='遠征';draw(result)});
   }
  }

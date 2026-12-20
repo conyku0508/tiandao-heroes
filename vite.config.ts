@@ -12,7 +12,7 @@ function openingArt():Plugin {
    if(name!=='\0'+id)return;
    const images:Record<string,string>={};
    const widths:Record<string,number>={
-    marshfolk:800,riverfolk:800,warriors:800,chiefs:1008,companions:1008,officers:1008,hamlets:1212,
+    implements:650,marshfolk:800,riverfolk:800,warriors:800,chiefs:1008,companions:1008,officers:1008,hamlets:1212,
     'chief-sprites':560,'support-sprites':560,'dense-heroes-atlas':560
    };
    for(const [key,width] of Object.entries(widths)){

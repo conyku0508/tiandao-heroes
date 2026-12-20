@@ -1,3 +1,4 @@
+import {hasFigure} from './FullFigure';
 import {faceKey} from './Insignia';
 import {beast} from '../systems/duties';
 import {Motion} from './Motion';
@@ -389,15 +390,16 @@ export class FortressScene extends Phaser.Scene {
   const cue=job+Math.floor(phase+.5);
   if(this.speed&&job!=='idle'&&this.cues[h.id]!==cue)this.onBeat(job);
   this.cues[h.id]=cue;
-  const key=boat?'boat':this.motion.draw(this,h.id,this.heroTexture(h.id),job,frame,left,this.world.people[h.id].name,
+  const legacyBoat=boat&&!hasFigure(this.world.people[h.id].name);
+  const key=legacyBoat?'boat':this.motion.draw(this,h.id,this.heroTexture(h.id),job,frame,left,this.world.people[h.id].name,
    h.field?.animal??(h.field?beast(this.world,h.field.tile):undefined));
   if(sprite.texture.key!==key)sprite.setTexture(key);
-  const scale=boat?1:(this.marsh&&h.id!==0?.45:.52);
-  sprite.setOrigin(boat?.5:32/104,boat?1:52/60).setScale(key.startsWith('figure-')?scale/2:scale)
+  const scale=legacyBoat?1:(this.marsh&&h.id!==0?.45:.52);
+  sprite.setOrigin(legacyBoat?.5:32/104,legacyBoat?1:52/60).setScale(key.startsWith('figure-')?scale/2:scale)
    .setPosition(p.x,p.y+18+(boat?2*Math.sin(phase*6.28):0))
    .setDepth(this.marsh?h.x+h.y+2.2:850+h.x+h.y);
   // Phaser flips around the texture centre. Mirror only symmetric boats.
-  sprite.setFlipX(boat&&left);
+  sprite.setFlipX(legacyBoat&&left);
  }
  const active=this.chosen===null?null:this.heroes[this.chosen];
  this.arrow.setVisible(!!active?.visible);

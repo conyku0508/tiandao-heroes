@@ -157,3 +157,10 @@ footer.collapsed #jobs,#roster button[hidden]{display:none}
 #council section button{margin:2px}
 #council .primary{background:#254b70;color:white}
 @media(max-height:350px){#council{font-size:14px;height:98dvh;grid-template-rows:44px 1fr 25px}#council aside{grid-template-columns:repeat(3,1fr)}#council aside button{padding:0}#council section{padding:3px}}
+.gallery{display:grid;align-items:center;height:100%;grid-template-columns:60% 40%}
+.gallery>div,.clash{background:linear-gradient(#fffbdf,#ebd29e 75%,#c69f65);border:1px solid #a68d58}
+.gallery canvas,.clash canvas{display:block;width:100%}
+#council .gallery section{border:none;text-align:center;padding:2px}
+.gallery select{margin-bottom:4px}
+.clash{float:right;width:30%;margin-left:4px}
+#council .clash~select{clear:both;display:block}
