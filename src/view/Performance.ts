@@ -2,8 +2,8 @@ import {drawFigure} from './FullFigure';
 import type {Activity} from '../systems/activity';
 import type {Beast} from '../systems/duties';
 
-export type Pose=Activity|'duel'|'shoot'|'magic'|'heal'|'fire'|'rock';
-const props:Partial<Record<Pose,number>>={build:0,farm:1,forge:2,fish:3,write:4,trade:5,drink:6,train:7,clear:13};
+export type Pose=Activity|'clinic'|'duel'|'shoot'|'magic'|'heal'|'fire'|'rock';
+const props:Partial<Record<Pose,number>>={clinic:15,build:0,farm:1,forge:2,fish:3,write:4,trade:5,drink:6,train:7,clear:13};
 export function perform(scene:Phaser.Scene,c:CanvasRenderingContext2D,name:string,job:Pose,frame:number,kind:Beast='虎'){
  const angle=frame*Math.PI/6,s=Math.sin(angle),v=Math.cos(angle),hit=(1-v)/2;
  if(job==='idle'||job==='walk')return drawFigure(scene,c,name,job==='walk',s,v);
@@ -16,6 +16,24 @@ export function perform(scene:Phaser.Scene,c:CanvasRenderingContext2D,name:strin
   c.beginPath();c.strokeStyle=color;c.lineWidth=width;
   for(let i=0;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1]);
   c.stroke();
+ }
+ // Two-link working arm. Anchor at the near shoulder and solve the elbow
+ // from the handle position, keeping the leather bracer aligned to the wrist.
+ function grip(x:number,y:number){
+  const ax=3,ay=-25,dx=x-ax,dy=y-ay,r=Math.max(.1,Math.hypot(dx,dy));
+  const bend=Math.sqrt(Math.max(0,81-r*r/4));
+  const ex=ax+.5*dx-dy*bend/r,ey=ay+.5*dy+dx*bend/r;
+  line('#33201d',5,ax,ay,ex,ey,x,y);
+  line('#87412a',3.9,ax,ay,ex,ey,x,y);
+  line('#c68542',1.2,ax,ay-1,ex,ey-1,x,y-1);
+  c.save();c.translate(x,y);c.rotate(Math.atan2(y-ey,x-ex));
+  const leather=c.createLinearGradient(0,-2,0,2);
+  leather.addColorStop(0,'#643119');leather.addColorStop(.34,'#ae6e37');leather.addColorStop(1,'#3b2120');
+  c.fillStyle=leather;c.fillRect(-7,-2,5,4);
+  for(const a of [-6,-3])line('#e5b05c',.7,a,-2,a,2);
+  line('#42271c',4.6,0,-.8,0,.8);line('#cf834e',3.3,0,-.8,0,.8);
+  line('#ffce82',1,-.5,-1,1,-1);line('#894925',.5,0,.3,1.4,.3);
+  c.restore();
  }
  const melee=['train','fight','duel'].includes(job),chop=['build','forge','farm','clear'].includes(job);
  c.save();c.lineCap='round';c.lineJoin='round';
@@ -34,7 +52,8 @@ export function perform(scene:Phaser.Scene,c:CanvasRenderingContext2D,name:strin
  c.save();c.lineCap='round';
  if(chop){
   const dig=job==='farm'||job==='clear';
-  c.save();c.translate(10+5*hit,-24+7*hit);c.rotate(-1.25+1.55*hit);
+  const gx=11+6*hit,gy=-31+14*hit;
+  c.save();c.translate(gx,gy);c.rotate(-.94+1.24*hit);
   const d=dig?23:19;
   line('#3c2015',3,-4,0,d,0);line('#e7aa58',1.5,-4,0,d,0);
   line('#f3cb83',.45,2,-.5,d,-.5);
@@ -47,6 +66,7 @@ export function perform(scene:Phaser.Scene,c:CanvasRenderingContext2D,name:strin
   c.fillStyle=metal;c.fill();c.strokeStyle='#35201b';c.lineWidth=.8;c.stroke();
   line('#fff4ca',.6,-1.8,dig?7:3,1.8,dig?7:3);
   c.restore();
+  grip(gx,gy);
   for(let i=0;i<6&&frame>=5&&frame<10;i++){
    const t=(frame-4)/5;
    line(dig?'#965c31':'#ffd55a',1.5,36+(i-2)*6*t,-12-13*t*(1-t)*(i%3+1),36+(i-2)*7*t,-10-13*t*(1-t)*(i%3+1));
@@ -58,6 +78,7 @@ export function perform(scene:Phaser.Scene,c:CanvasRenderingContext2D,name:strin
  }else if(job==='hunt'||job==='shoot'){
   line('#78421d',2,19,-37,25,-31,26,-22,19,-13);
   line('#fff0c5',.7,19,-37,19-10*Math.max(0,s),-25,19,-13);
+  grip(16-8*Math.max(0,s),-25);
   const x=30+(frame<5?-9*s:(frame-5)*5);
   line('#462a19',1.6,x-19,-25,x,-25);line('#e3eaff',1.6,x-4,-27,x,-25,x-4,-23);
  }else if(job==='boat'||job==='fish'){
@@ -66,11 +87,19 @@ export function perform(scene:Phaser.Scene,c:CanvasRenderingContext2D,name:strin
   line('#472510',2,6,-21,x,0);line('#d79647',1,6,-21,x,0);
   if(job==='boat')line('#8d552a',4,x-4,-4,x,1);
   else line('#eee',.7,x,0,x+9,-5-10*hit,x+13,-1,x,0);
+  grip(11+s*2,-17);
   line('#beffff',1,x-6,1,x+5,1);
+ }else if(job==='clinic'){
+  const x=18+3*s;
+  line('#603929',2,x,-27+6*hit,22,-16+5*hit);
+  grip(x,-24+6*hit);
+  line('#40382d',6,19,-11,25,-11);line('#eee2bc',4,19,-12,25,-12);
+  line('#497238',1.6,19,-13,23,-13);
  }else if(job==='trade'||job==='drink'||job==='write'){
-  if(job==='write')line('#432619',2,26+5*s,-20,30+5*s,-9);
+  if(job==='write'){line('#432619',2,18+3*s,-23,27+4*s,-10);grip(19+3*s,-20)}
   else{
-   c.translate(28-18*hit,-13-18*hit);
+   grip(17-9*hit,-17-14*hit);
+   c.translate(20-10*hit,-17-15*hit);
    if(job==='trade'){c.strokeStyle='#ffca36';c.lineWidth=2;c.beginPath();c.arc(0,0,2.7,0,7);c.stroke()}
    else{c.rotate(-hit);line('#6a3726',5,-2,0,2,0);line('#ffe2a0',1,-4,-2,4,-2)}
   }

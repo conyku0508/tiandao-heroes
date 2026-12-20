@@ -22,7 +22,7 @@ export function evidence(name:string){
  if(name==='扈三娘')return {honour:52,kindness:84,bravery:79,health:88,reference:'截圖 · 臂技智暫定'};
  if(three[name]){
   const [strength,skill,intelligence]=three[name];
-  return {strength,skill,intelligence,reference:'攻略 · 體暫定',
+  return {strength,skill,intelligence,reference:'攻略 · 部分暫定',
    ...(name==='燕青'?{honour:95,kindness:78,bravery:86}:{})};
  }
  return {};

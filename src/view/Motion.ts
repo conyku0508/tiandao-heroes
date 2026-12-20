@@ -9,7 +9,7 @@ import type {Activity} from '../systems/activity';
 const ink='#301f23',brass='#ffc960',skin='#f2ad73',steel='#d2edf1';
 export class Motion {
  private stamps:string[]=[];
- draw(scene:Phaser.Scene,id:number,base:string,job:Activity,frame:number,left:boolean,name:string,kind:Beast='狼'){
+ draw(scene:Phaser.Scene,id:number,base:string,job:Activity|'clinic',frame:number,left:boolean,name:string,kind:Beast='狼'){
   const ratio=hasFigure(name)?4:2;
   const illustrated=ratio===4&&ready(scene,name);
   if(ratio===4&&!illustrated)void loadFigures(scene,[name]);

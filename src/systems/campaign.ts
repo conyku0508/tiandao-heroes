@@ -86,7 +86,7 @@ export function order(w:World,o:Order):string{
   const tile=w.tiles.filter(t=>t.kind==='plain'&&w.walkable(t.x,t.y)&&!s.heroes.some(h=>h.x===t.x&&h.y===t.y))
    .sort((a,b)=>Math.hypot(a.x-30,a.y-28)-Math.hypot(b.x-30,b.y-28))[0];
   if(!tile)return '寨內無空地';
-  s.money-=cost;c.recruits.push(d.name);w.people.push(d);
+  s.money-=cost;c.recruits.push(d.name);w.people.push({...d});
   s.heroes.push({id:s.heroes.length,x:tile.x,y:tile.y,stamina:d.health,path:[],status:'待命',target:null});
   return done(d.name+' 入寨，可派工');
  }

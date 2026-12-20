@@ -1,3 +1,4 @@
+import {practice,trained,type Practice} from './training';
 import {company,type Campaign} from './campaign';
 import {regionalTile,sites} from '../data/maps/basins';
 import {beast,type Beast,suitability} from './duties';
@@ -11,7 +12,7 @@ import {qinglingTile,qinglingNaturalTile} from '../data/maps/qingling';
 import {SIZE,RULES,definitions,type BuildingKind} from '../data/rules';
 export type Tile={x:number;y:number;z:number;kind:'plain'|'forest'|'hill'|'river'|'rock'|'road'};
 export type Building={residents:number;id:number;kind:BuildingKind;x:number;y:number;progress:number;scale:number;level:1|2|3};
-export type Hero={recovery?:{until:number;place:string};field?:{animal?:Beast;kind:keyof typeof fieldDuration;tile:number;progress:number};id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
+export type Hero={practice?:Practice;recovery?:{until:number;place:string};field?:{animal?:Beast;kind:keyof typeof fieldDuration;tile:number;progress:number};id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
 export type State={campaign?:Campaign;landscape?:string;fame?:number;cleared?:number[];weapons?:number;forgeTicks?:number;version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
 export const index=(x:number,y:number)=>y*SIZE+x;
 export function generateMap(version:1|2|3|4|5|6=5,highlands=false):Tile[]{
@@ -41,7 +42,7 @@ export class World {
  get facilityLimit(){return sites.find(t=>t.title===this.title)?.limit??limits[this.title]??RULES.facilityLimit;}
  get date(){return this.state.choice?calendar(this.state.choice,this.state.tick):undefined;}
  constructor(state?:State,start:4|5=5,choice=state?.choice,custom?:string){
- this.people=state?company(state):roster(choice);
+ this.people=(state?company(state):roster(choice)).map((p,i)=>trained(p,state?.heroes[i]));
  const site=choice?opening(choice):undefined;
  const landscape=state?state.landscape:site?custom||site.base||site.region:undefined;
  const highlands=landscape?/山$|瓦罐寺/.test(landscape):!!site&&['少華山','二龍山','芒碣山'].includes(site.base);
@@ -196,9 +197,14 @@ export class World {
  if(h.path.length){if(s.tick%2===0){const next=h.path[0],x=next%SIZE,y=Math.floor(next/SIZE);if(!this.walkable(x,y)){const target=h.target;delete h.field;h.path=[];h.target=null;h.status='道路受阻';if(target)this.assign([h.id],target);continue;}if(this.tile(x,y).kind==='river'&&!this.at(x,y)&&s.tick%6!==0)continue;h.path.shift();h.x=x;h.y=y;h.status=this.tile(x,y).kind==='river'&&!this.at(x,y)?'乘船':'前往工作';}continue;}
  if(h.field){this.workField(h);continue;}
  const b=s.buildings.find(b=>b.id===h.target);if(!b){h.status='待命';h.stamina=Math.min(this.people[h.id].health,h.stamina+.04);continue;}
- if(h.stamina<10){h.status='休息';h.stamina+=.4;continue;}h.status='工作';h.stamina=Math.max(0,h.stamina-.015);const def=this.people[h.id],fit=suitability(this,h,b).fit;
+ if(h.stamina<10){h.status='休息';h.stamina+=.4;continue;}h.status='工作';h.stamina=Math.max(0,h.stamina-.015);const def=this.people[h.id],{fit,stat,role,value}=suitability(this,h,b);
+ if(s.choice){
+  if(practice(def,h,stat))this.note(def.name+' '+({strength:'臂力',skill:'技能',intelligence:'智力'}[stat])+'修習至 '+def[stat]);
+  if(b.progress===1&&role===def.profession&&practice(def,h,'rank'))
+   this.note(def.name+' '+def.profession+' 升至 '+def.rank+' 級');
+ }
  if(b.progress<1){b.progress=Math.min(1,b.progress+(1+def.strength/100)/(definitions[b.kind].days*RULES.dayTicks));if(b.progress===1){relocate(s);this.note(`${definitions[b.kind].name}完工。`);}}else {
-  b.scale=Math.min(b.level*2,b.scale+(fit?.002:.001));
+  b.scale=Math.min(b.level*2,b.scale+(fit?.002:.001)*(s.choice ? .75+value/200 : 1));
   if(b.kind==='barracks'){
    s.forgeTicks=(s.forgeTicks??0)+1;
    if(s.forgeTicks===RULES.dayTicks){

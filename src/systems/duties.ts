@@ -15,8 +15,8 @@ export function beast(w:World,i:number){
 const skills:Partial<Record<BuildingKind,string>>={clinic:'醫生',headquarters:'學士',barracks:'工匠','training-ground':'武將',housing:'村民',bridge:'工匠',fence:'工匠',road:'工匠'};
 export function suitability(w:World,h:Hero,b:Building){
  const d=w.people[h.id],role=professions[b.kind]??skills[b.kind];
- const stat=b.progress<1||b.kind==='training-ground'?'strength':['market','tavern','clinic','headquarters'].includes(b.kind)?'intelligence':'skill';
- return {fit:role===d.profession||d.second?.startsWith(role+' ')?1:0,value:d[stat],label:{strength:'臂',skill:'技',intelligence:'智'}[stat]};
+ const stat:'strength'|'skill'|'intelligence'=b.progress<1||b.kind==='farmland'||b.kind==='training-ground'?'strength':['market','tavern','clinic','headquarters'].includes(b.kind)?'intelligence':'skill';
+ return {stat,role,fit:role===d.profession||d.second?.startsWith(role+' ')?1:0,value:d[stat],label:{strength:'臂',skill:'技',intelligence:'智'}[stat]};
 }
 export function recommended(w:World,b:Building){
  return [...w.state.heroes].sort((x,y)=>{

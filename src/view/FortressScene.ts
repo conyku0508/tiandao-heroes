@@ -390,8 +390,9 @@ export class FortressScene extends Phaser.Scene {
   const cue=job+Math.floor(phase+.5);
   if(this.speed&&job!=='idle'&&this.cues[h.id]!==cue)this.onBeat(job);
   this.cues[h.id]=cue;
+  const pose=job==='write'&&this.world.state.buildings.some(b=>b.id===h.target&&b.kind==='clinic')?'clinic':job;
   const legacyBoat=boat&&!hasFigure(this.world.people[h.id].name);
-  const key=legacyBoat?'boat':this.motion.draw(this,h.id,this.heroTexture(h.id),job,frame,left,this.world.people[h.id].name,
+  const key=legacyBoat?'boat':this.motion.draw(this,h.id,this.heroTexture(h.id),pose,frame,left,this.world.people[h.id].name,
    h.field?.animal??(h.field?beast(this.world,h.field.tile):undefined));
   if(sprite.texture.key!==key)sprite.setTexture(key);
   const scale=legacyBoat?1:(this.marsh&&h.id!==0?.45:.52);

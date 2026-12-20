@@ -1,3 +1,4 @@
+import {validPractice} from '../systems/training';
 import {company,validateCampaign} from '../systems/campaign';
 import {sites} from '../data/maps/basins';
 import {fieldDuration} from '../systems/activity';
@@ -8,6 +9,8 @@ import {RULES,definitions,SIZE} from '../data/rules';
 const finite=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 export function validateSave(value:unknown):State {
  if(!value||typeof value!=='object')throw Error('存檔格式錯誤');const s=structuredClone(value) as State;
+ const oldStats=s.ruleset==='prototype-3';
+ if(oldStats)s.ruleset=RULES.version;
  const legacy=s.ruleset==='prototype-1'||s.ruleset==='prototype-2';
  if(legacy&&s.version===1&&s.ruleset==='prototype-2')s.ruleset=RULES.version;
  if(s.version===1&&s.ruleset==='prototype-1'&&finite(s.tick)&&Number.isInteger(s.tick)){s.tick*=24;s.ruleset=RULES.version;}
@@ -24,13 +27,18 @@ export function validateSave(value:unknown):State {
  if(s.version!==1||s.ruleset!==RULES.version)throw Error('存檔版本不相容，原存檔已保留');
  if(!['tick','seed','money','food','population','satisfaction','tax','nextId'].every(k=>finite(s[k as keyof State]))||!Number.isInteger(s.tick)||!Array.isArray(s.buildings)||!Array.isArray(s.heroes)||s.heroes.length!==people.length||!Array.isArray(s.log)||!s.log.every(x=>typeof x==='string'))throw Error('存檔資料不完整');
  // Older campaigns used 90 as the provisional maximum for every companion.
- if(s.mapVersion===6&&!s.landscape)for(const h of s.heroes){
+ if(s.mapVersion===6&&(oldStats||!s.landscape))for(const h of s.heroes){
+  if(s.landscape&&!people[h?.id]?.provisional)continue;
   const cap=people[h?.id]?.health;
   if(cap<90&&finite(h.stamina)&&h.stamina>cap&&h.stamina<=90)h.stamina=cap;
  }
+ if(oldStats&&s.campaign?.battle){
+  const b=s.campaign.battle;
+  b.energy=Math.min(b.energy,people[b.id].health);
+ }
  const position=(p:{x:number;y:number})=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE;
  if(s.buildings.length>4096||new Set(s.buildings.map(b=>b.id)).size!==s.buildings.length||!s.buildings.every(b=>Number.isInteger(b.id)&&b.id>0&&b.id<s.nextId&&b.kind in definitions&&position(b)&&finite(b.progress)&&b.progress<=1&&finite(b.scale)&&[1,2,3].includes(b.level)))throw Error('建築存檔損毀');
- if(new Set(s.heroes.map(h=>h.id)).size!==people.length||!s.heroes.every((h,i)=>h.id===i&&people[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=people[h.id].health&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
+ if(new Set(s.heroes.map(h=>h.id)).size!==people.length||!s.heroes.every((h,i)=>h.id===i&&validPractice(h.practice)&&people[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=people[h.id].health&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
  const cell=(i:number)=>Number.isInteger(i)&&i>=0&&i<SIZE*SIZE;
  if(s.cleared!==undefined&&(!Array.isArray(s.cleared)||!s.cleared.every(cell)||new Set(s.cleared).size!==s.cleared.length))throw Error('整地紀錄損毀');
  if([s.weapons,s.forgeTicks,s.fame].some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0))||(s.forgeTicks??0)>=RULES.dayTicks)throw Error('鍛造紀錄損毀');
@@ -66,6 +74,7 @@ async function access(slot:string,replacement?:State){
    const read=store.get(slot);
    read.onsuccess=()=>{
     const old=read.result;
+    if(slot==='manual'&&old?.ruleset==='prototype-3')store.put(old,'before-story-stats');
     if(slot==='manual'&&['prototype-1','prototype-2'].includes(old?.ruleset))store.put(old,'before-residents');
     if(replacement)store.put(replacement,'manual');
    };
@@ -75,8 +84,8 @@ async function access(slot:string,replacement?:State){
  }finally{d.close();}
 }
 export async function saveWorld(world:World){await access('manual',validateSave(world.state));}
-export async function loadWorld(backup=false){
- const result=await access(backup?'before-residents':'manual');
+export async function loadWorld(backup:boolean|'stats'=false){
+ const result=await access(backup==='stats'?'before-story-stats':backup?'before-residents':'manual');
  if(!result)throw Error(backup?'此瀏覽器沒有舊制備份':'尚未儲存進度');
  return new World(validateSave(result));
 }
