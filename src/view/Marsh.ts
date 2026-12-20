@@ -1,3 +1,4 @@
+import {liangshan} from './Liangshan';
 import type {World} from '../systems/world';
 import type {SurveyGrid} from './SurveyGrid';
 
@@ -64,7 +65,9 @@ function tree(c:C,x:number,y:number,winter:boolean,r:()=>number){
 }
 export function paintMarsh(c:C,w:World,project:Project,grid:SurveyGrid,winter:boolean){
  const r=random(251),sw=(hue:string,seed:number)=>swatch(c,hue,false,seed);
- const ink={plain:sw(winter?'#e4edf2':'#72b962',22),forest:sw(winter?'#c6d7df':'#519550',32),
+ const art=w.title==='梁山泊'?liangshan(c,w,project,winter):null;
+ const ink=art?{plain:art.grass,forest:art.grass,hill:art.grass,rock:art.grass,river:art.lake,
+  road:sw(winter?'#baa988':'#c6a368',56)}:{plain:sw(winter?'#e4edf2':'#72b962',22),forest:sw(winter?'#c6d7df':'#519550',32),
  hill:sw(winter?'#cfdae3':'#99ae66',3),rock:sw('#7d867e',23),river:swatch(c,winter?'#508fae':'#429fba',true,24),road:sw(winter?'#cdbc95':'#ddbc82',56)};
  const order=[...w.tiles].sort((a,b)=>a.x+a.y-b.x-b.y);
  for(const t of order){
@@ -75,6 +78,7 @@ export function paintMarsh(c:C,w:World,project:Project,grid:SurveyGrid,winter:bo
   // The patterns are locked to world space, including the wake lines.
   c.beginPath();c.moveTo(0,0);c.lineTo(32,16);c.lineTo(0,32);c.lineTo(-32,16);c.closePath();
   c.save();c.translate(-p.x,-p.y);c.fillStyle=c.strokeStyle=ink[kind];c.lineWidth=1.7;c.stroke();c.fill();c.restore();
+  art?.surface(t);
   for(const [dx,dy,s] of [[1,0,1],[0,1,-1],[0,-1,1],[-1,0,-1]]){
    const adj=w.tile(x+dx,y+dy);
    if(!adj||adj.x!==x+dx)continue;
@@ -97,6 +101,7 @@ export function paintMarsh(c:C,w:World,project:Project,grid:SurveyGrid,winter:bo
    if(!front&&adj.z>z&&kind!=='river'){
     area(c,[0,0,32*s,16,24*s,20,0,9],'#302f2938');
    }
+   if(art)continue;
    if(kind==='river'&&adj.kind!=='river'){
     const a=front?-1:1;
     line(c,[0,v+4*a,32*s,16+4*a],'#89e6db9c',6);
@@ -107,7 +112,7 @@ export function paintMarsh(c:C,w:World,project:Project,grid:SurveyGrid,winter:bo
     }
    }else if(kind==='road'&&adj.kind!=='road')line(c,[0,v,32*s,16],'#7b5b353e',1.6);
   }
-  if(kind==='plain'&&r()<.3&&!winter){
+  if(!art&&kind==='plain'&&r()<.3&&!winter){
    for(let i=0;i<10;i++){
     const a=r()*17-9,b=r()*7+12;
     line(c,[a-1,b-1,a,b,a+1.4,b-2.4],'#38682c95',.8);
@@ -117,6 +122,7 @@ export function paintMarsh(c:C,w:World,project:Project,grid:SurveyGrid,winter:bo
   c.restore();
  }
  for(const t of order){
+  if(art){art.detail(t);continue}
   const p=project(t.x,t.y,t.z);
   if(t.kind==='plain'&&r()<.17&&!w.at(t.x,t.y)&&
      [[0,1],[1,0],[0,-1],[-1,0]].some(([a,b])=>w.tile(t.x+a,t.y+b)?.kind==='river')){
@@ -137,6 +143,7 @@ export function paintMarsh(c:C,w:World,project:Project,grid:SurveyGrid,winter:bo
    }
   }
  }
+ art?.finish();
 }
 
 // Art size in world pixels. Backing textures retain triple the detail.
