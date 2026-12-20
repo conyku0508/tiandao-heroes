@@ -5,7 +5,7 @@ export type Choice={period:number;leader:string};
 export type Person={
  name:string;profession:string;strength:number;skill:number;intelligence:number;
  health:number;honour?:number;kindness?:number;bravery?:number;
- alias?:string;portrait?:number;rank?:number;second?:string;provisional?:boolean;
+ reference?:string;alias?:string;portrait?:number;rank?:number;second?:string;provisional?:boolean;
 };
 const leaders:Person[]=[];
 // The seven attributes and trades are from 青衫's opening selection tables.
@@ -65,9 +65,8 @@ export function roster(c?:Choice):Person[]{
  return [o.chief,...o.team.map(name=>{
   const known=leaders.find(d=>d.name===name);
   if(known)return known;
-  if(name==='朱武')return {name,portrait:companionArt(name),alias:'神機軍師',profession:'學士',strength:30,skill:27,intelligence:91,health:86,honour:76,kindness:40,bravery:51};
   return {...draft(name),portrait:companionArt(name),
-   ...(name==='吳用'?{alias:'智多星',portrait:15}:{}),...(name==='燕青'?{honour:95,kindness:78,bravery:86}:{})};
+   ...(name==='吳用'?{alias:'智多星',portrait:15}:{})};
  })];
 }
 export function calendar(c:Choice,tick:number){

@@ -48,7 +48,7 @@ export function outfit(c:C,d:ReturnType<typeof costume>){
  const trim=d.serial%3===0?silver:gold;
  const robe=c.createLinearGradient(-8,0,9,0);
  robe.addColorStop(0,ink);robe.addColorStop(.24,coat);robe.addColorStop(.72,coat);robe.addColorStop(1,ink);
- shape(coat,-7,-23,6,-23,7,-14,9,-8,1,-9,-1,-12,-3,-8,-9,-9,-7,-15);
+ shape(coat,-7,-23,6,-23,7,-14,10,-6,1,-7,-1,-10,-3,-6,-10,-7,-7,-15);
  c.fillStyle=robe;c.fill();
  shape('#ffffff21',1,-21,6,-22,5,-15,1,-15,3,-10,1,-11);
  line('#160d1e90',.9,-3,-13,-5,-9);line('#fff2d285',.7,4,-13,6,-10);
@@ -56,8 +56,12 @@ export function outfit(c:C,d:ReturnType<typeof costume>){
  line(trim,1,-6,-22,1,-17,6,-22);
  if(metal)for(let i=0;i<3;i++)line('#cee2eea0',.8,-5,-20+i*2,1,-18+i*2,6,-20+i*2);
  line(ink,2.6,-6,-14,6,-14);dot(trim,1,-14,1.5);
- line(trim,.9,-9,-10,-3,-9,-1,-12,1,-10,9,-9);
+ line(trim,.9,-9,-8,-3,-7,-1,-10,1,-8,9,-7);
  if(d.name==='魯智深')for(let i=0;i<7;i++)dot('#68351e',i*1.8-5,-23+3*Math.sin(i*.52),1.4);
+}
+export function headwear(c:C,d:ReturnType<typeof costume>){
+ const {shape,line,dot}=tools(c),{coat,hat}=d;
+ const trim=d.serial%3===0?silver:gold;
  if(d.name==='關勝')shape('#24191a',-4,-27,6,-27,6,-20,3,-16,2,-18,-2,-13,-3,-21);
  if(d.name==='武松'){line(gold,2,-8,-35,7,-35);dot('#d5922c',0,-35,2);return;}
  const dye=/金|黃|銅/.test(hat)?'#d49231':/白|銀/.test(hat)?silver:/赤|紅|焰/.test(hat)?'#cd3227':/青|綠/.test(hat)?'#187563':/黑/.test(hat)?ink:/紫/.test(hat)?'#944a86':coat;

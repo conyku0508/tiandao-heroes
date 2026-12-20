@@ -8,7 +8,7 @@ export function profile(h:Hero,world:World){
  const d=world.people[h.id];
  const skills=[['臂力',d.strength],['技能',d.skill],['智力',d.intelligence],['體力',Math.floor(h.stamina)]] as const;
  return `<div class="profile"><canvas width="252" height="252" data-portrait="${h.id}" aria-label="${d.name}"></canvas>
- <div><b>${d.name}</b> <small>${d.profession} ${d.rank??""} ${d.provisional?"· 暫定":""}</small>
+ <div><b>${d.name}</b> <small>${d.profession} ${d.rank??""} ${d.reference??(d.provisional?"· 暫定":"")}</small>
  ${skills.map(([key,value])=>`<div class="skill">${key}<i><u style="width:${value}%"></u></i><strong>${value}</strong></div>`).join('')}</div></div>
  <div class="duty"></div>
  ${world.state.choice?'<div class="virtues">忠義 '+(d.honour??'—')+'　仁愛 '+(d.kindness??'—')+'　勇氣 '+(d.bravery??'—')+'</div>':''}`;

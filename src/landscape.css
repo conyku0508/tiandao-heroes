@@ -138,3 +138,8 @@ footer.collapsed #jobs,#roster button[hidden]{display:none}
  #panel .report-body[data-sheet="4"] p{font-size:12px;line-height:1.25}
 }
 @media(max-width:650px){.classic #date{font-size:9px}.classic header{gap:3px}}
+#location-menu{width:min(155px,26vw);min-height:44px;background:#fffdf6;color:#143555;border:1px solid #917f66;font:inherit}
+#opening:has(#start:disabled) #location-menu{display:none}
+#panel:has(#story:not([hidden])) :is(.orders,.virtues,.duty){display:none}
+#story{padding:10px 12px;font-size:clamp(14px,4.5dvh,17px);line-height:1.58;text-align:justify;border:1px solid #b9a887;color:#342d22}
+#story small{display:block;color:#705630;font-size:12px;margin-top:6px;text-align:right}

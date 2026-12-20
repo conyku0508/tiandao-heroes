@@ -1,3 +1,4 @@
+import {descriptions} from '../data/maps/basins';
 import {geography,regions} from '../systems/duties';
 import type {World,Building} from '../systems/world';
 import {footprint} from '../systems/world';
@@ -102,7 +103,7 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
    const local=region===site.region;
    content='<select aria-label="地區簡介" id="region">'+options+'</select>'+
     row(local?world.title+' · 容量':'要塞數',local?world.facilityLimit:Object.keys(regions[region]).length)+
-    '<p>'+geography[region]+(local&&world.title==='梁山泊'?' 梁山泊兩岸可拓田，沿支流宜設漁場。':'')+'</p>'+
+    '<p>'+(local&&s.landscape&&descriptions[world.title]||geography[region])+'</p>'+
     '<p>要塞與設施上限　'+Object.entries(regions[region]).map(([name,n])=>name+' '+n).join('　')+'</p>'+
     (local?row('首領',site.chief.name)+row('好漢 ／ 民望',s.heroes.length+' ／ '+(s.fame??0)):'');
   }else{

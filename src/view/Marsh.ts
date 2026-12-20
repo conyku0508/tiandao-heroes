@@ -94,6 +94,9 @@ export function paintMarsh(c:C,w:World,project:Project,grid:SurveyGrid,winter:bo
     }
     line(c,[0,32,s*32,16],winter?'#fcffff':'#c8d878',1);
    }
+   if(!front&&adj.z>z&&kind!=='river'){
+    area(c,[0,0,32*s,16,24*s,20,0,9],'#302f2938');
+   }
    if(kind==='river'&&adj.kind!=='river'){
     const a=front?-1:1;
     line(c,[0,v+4*a,32*s,16+4*a],'#89e6db9c',6);
@@ -127,9 +130,10 @@ export function paintMarsh(c:C,w:World,project:Project,grid:SurveyGrid,winter:bo
   if(t.kind==='rock'){
    for(let j=0;j<3;j++){
     const x=p.x+r()*32-16,y=p.y+16+r()*10,h=12+r()*24;
+    c.save();c.translate(x,y);c.scale((r()<.5?-1:1)*(.67+r()*.55),1);c.translate(-x,-y);
     area(c,[x-18,y-6,x-4,y-h,x+10,y-h*.6,x+17,y-4,x+3,y+4],'#515960');
     area(c,[x-18,y-6,x-4,y-h,x+2,y-h*.4,x-3,y+1],'#9b9c88');
-    area(c,[x-12,y-h*.56,x-4,y-h,x+10,y-h*.6,x,y-h*.67],winter?'#f0f7fa':'#d0c8a5');
+    area(c,[x-12,y-h*.56,x-4,y-h,x+10,y-h*.6,x,y-h*.67],winter?'#f0f7fa':'#d0c8a5');c.restore();
    }
   }
  }
