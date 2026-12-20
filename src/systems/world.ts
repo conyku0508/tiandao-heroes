@@ -1,15 +1,16 @@
+import {beast,type Beast,suitability} from './duties';
 import {fieldDuration} from './activity';
 import {marshTile,village} from '../data/maps/marsh';
 import {roster,opening,limits,calendar,type Choice,type Person} from '../data/chapters';
-import {acceptsResidents,initializeResidents,relocate,settleDay,residentLimit,professions} from './residents';
+import {acceptsResidents,initializeResidents,relocate,settleDay,residentLimit} from './residents';
 import {ISLAND_START,ISLAND_HEROES,islandTile} from '../data/maps/island';
 import {denseFortressTile,STARTING_BUILDINGS,BRIDGE_GROUPS,sceneryAt} from '../data/maps/denseFortress';
 import {qinglingTile,qinglingNaturalTile} from '../data/maps/qingling';
 import {SIZE,RULES,definitions,type BuildingKind} from '../data/rules';
 export type Tile={x:number;y:number;z:number;kind:'plain'|'forest'|'hill'|'river'|'rock'|'road'};
 export type Building={residents:number;id:number;kind:BuildingKind;x:number;y:number;progress:number;scale:number;level:1|2|3};
-export type Hero={field?:{kind:keyof typeof fieldDuration;tile:number;progress:number};id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
-export type State={cleared?:number[];weapons?:number;forgeTicks?:number;version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
+export type Hero={recovery?:{until:number;place:string};field?:{animal?:Beast;kind:keyof typeof fieldDuration;tile:number;progress:number};id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
+export type State={fame?:number;cleared?:number[];weapons?:number;forgeTicks?:number;version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
 export const index=(x:number,y:number)=>y*SIZE+x;
 export function generateMap(version:1|2|3|4|5|6=5,highlands=false):Tile[]{
  if(version===6)return Array.from({length:SIZE*SIZE},(_,i)=>marshTile(i%SIZE,Math.floor(i/SIZE),highlands));
@@ -89,17 +90,18 @@ export class World {
  }return null;
  }
  assign(ids:number[],buildingId:number){const b=this.state.buildings.find(b=>b.id===buildingId);if(!b)return '建築不存在';let assigned=0;
- for(const id of ids){const h=this.state.heroes.find(h=>h.id===id);if(!h)continue;const n=footprint(b.kind),candidates:number[][]=[];for(let j=0;j<n;j++)candidates.push([b.x-1,b.y+j],[b.x+n,b.y+j],[b.x+j,b.y-1],[b.x+j,b.y+n]);let best:number[]|null=null;for(const [x,y]of candidates){const p=this.path(h,x,y);if(p&&(!best||p.length<best.length))best=p;}if(best){delete h.field;h.target=b.id;h.path=best;h.status=best.length?'前往工作':'工作';assigned++;}}
+ for(const id of ids){const h=this.state.heroes.find(h=>h.id===id);if(!h||h.recovery)continue;const n=footprint(b.kind),candidates:number[][]=[];for(let j=0;j<n;j++)candidates.push([b.x-1,b.y+j],[b.x+n,b.y+j],[b.x+j,b.y-1],[b.x+j,b.y+n]);let best:number[]|null=null;for(const [x,y]of candidates){const p=this.path(h,x,y);if(p&&(!best||p.length<best.length))best=p;}if(best){delete h.field;h.target=b.id;h.path=best;h.status=best.length?'前往工作':'工作';assigned++;}}
  this.note(`${assigned} 位好漢已接令。`);return assigned?null:'無法到達建築附近';}
  demolish(id:number){const b=this.state.buildings.find(b=>b.id===id);if(!b||b.kind==='headquarters')return '聚義堂不能拆除';const group=this.state.mapVersion===4&&b.kind==='bridge'?BRIDGE_GROUPS.find(g=>b.x>=g.x&&b.x<g.x+g.width&&b.y>=g.y&&b.y<g.y+g.height):null;const removed=new Set(this.state.buildings.filter(item=>item.id===id||(group&&item.kind==='bridge'&&item.x>=group.x&&item.x<group.x+group.width&&item.y>=group.y&&item.y<group.y+group.height)).map(item=>item.id));this.state.buildings=this.state.buildings.filter(item=>!removed.has(item.id));for(const h of this.state.heroes)if(h.target!==null&&removed.has(h.target)){h.target=null;h.path=[];h.status='待命';}relocate(this.state);this.note(b.residents?'設施拆除，住民轉往其他設施，未安置者將逐日外流。':'設施已拆除。');return null;}
- rest(id:number){const h=this.state.heroes.find(h=>h.id===id);if(h){delete h.field;h.target=null;h.path=[];h.status='休息';}}
+ rest(id:number){const h=this.state.heroes.find(h=>h.id===id);if(h&&!h.recovery){delete h.field;h.target=null;h.path=[];h.status='休息';}}
  fieldOrder(id:number,kind:keyof typeof fieldDuration,x:number,y:number){
   const h=this.state.heroes[id],tile=index(x,y);
+  if(h?.recovery)return '療傷中，暫不能接令';
   if(!h||!this.walkable(x,y)||this.tile(x,y).kind!=='forest'||this.at(x,y))return '請選擇可到達的空閒林地';
   if(this.state.heroes.some(a=>a.id!==id&&a.field?.tile===tile))return '已有好漢在此作業';
   const path=this.path(h,x,y);
   if(!path)return '無法抵達這片林地';
-  h.field={kind,tile,progress:0};
+  h.field={kind,tile,progress:0,...(kind==='hunt'?{animal:beast(this,tile)}:{})};
   h.path=path;h.target=null;h.status=kind==='hunt'?'前往狩獵':'前往整地';
   return null;
  }
@@ -115,10 +117,32 @@ export class World {
    (s.cleared??=[]).push(task.tile);
    this.note(name+'已將林地整為平地。');
   }else{
-   const food=20+Math.floor(this.people[h.id].strength/5);
-   s.food+=food;this.note(name+'獵得野豬，糧食 +'+food+'。');
+   const animal=task.animal??beast(this,task.tile);
+   const power=this.people[h.id].strength*.75+h.stamina*.25;
+   const roll=(s.seed+task.tile*17+s.tick*13+h.id*31)%100;
+   const threshold={狼:39,熊:65,虎:75}[animal];
+   if(power+roll*.48-24<threshold){
+    delete h.field;this.injure(h);return;
+   }
+   const food={狼:18,熊:42,虎:55}[animal],gain={狼:1,熊:2,虎:3}[animal];
+   s.food+=food;s.fame=(s.fame??0)+gain;
+   this.note(name+'獵得'+animal+'，糧食 +'+food+'，民望 +'+gain+'。');
   }
   delete h.field;h.status='待命';
+ }
+ injure(h:Hero){
+  const s=this.state;
+  const doctors=s.heroes.filter(d=>d!==h&&!d.recovery&&this.people[d.id].profession==='醫生');
+  const clinics=s.buildings.filter(b=>b.kind==='clinic'&&b.progress===1);
+  const places=clinics.flatMap(b=>[[b.x-1,b.y],[b.x+2,b.y],[b.x,b.y-1],[b.x,b.y+2]]);
+  const route=(list:number[][])=>list.map(([x,y])=>this.path(h,x,y)).filter((p):p is number[]=>!!p).sort((a,b)=>a.length-b.length)[0];
+  const clinic=route(places),doctor=doctors.length>0;
+  const path=clinic??route(doctors.map(d=>[d.x,d.y]));
+  const days=clinic&&doctor?1:path?2:5,place=clinic?'醫館':path?'醫生處':'原地';
+  h.path=path??[];h.target=null;delete h.field;
+  h.recovery={until:s.tick+days*RULES.dayTicks,place};
+  h.status='療傷';h.stamina=1;
+  this.note(this.people[h.id].name+'狩獵負傷，'+place+'療傷 '+days+' 日。');
  }
  setTax(value:number){this.state.tax=Math.max(0,Math.min(50,value));}
  capacity(){return this.state.buildings.filter(acceptsResidents).length*residentLimit;}
@@ -148,10 +172,22 @@ export class World {
  }
  advance(ticks:number){for(let i=0;i<ticks;i++)this.step();}
  step(){const s=this.state;s.tick++;
- for(const h of s.heroes){if(h.path.length){if(s.tick%2===0){const next=h.path[0],x=next%SIZE,y=Math.floor(next/SIZE);if(!this.walkable(x,y)){const target=h.target;delete h.field;h.path=[];h.target=null;h.status='道路受阻';if(target)this.assign([h.id],target);continue;}if(this.tile(x,y).kind==='river'&&!this.at(x,y)&&s.tick%6!==0)continue;h.path.shift();h.x=x;h.y=y;h.status=this.tile(x,y).kind==='river'&&!this.at(x,y)?'乘船':'前往工作';}continue;}
+ for(const h of s.heroes){
+ if(h.recovery){
+  const left=h.recovery.until-s.tick;
+  if(left<=0){delete h.recovery;h.stamina=this.people[h.id].health;h.status='待命';h.path=[];continue;}
+  h.status=(h.path.length?'就醫':h.recovery.place+'療傷')+Math.ceil(left/RULES.dayTicks)+'日';
+  if(s.tick%2===0&&h.path.length){
+   const t=this.tiles[h.path.shift()!];
+   if(this.walkable(t.x,t.y)){h.x=t.x;h.y=t.y;}
+   else h.path=[];
+  }
+  continue;
+ }
+ if(h.path.length){if(s.tick%2===0){const next=h.path[0],x=next%SIZE,y=Math.floor(next/SIZE);if(!this.walkable(x,y)){const target=h.target;delete h.field;h.path=[];h.target=null;h.status='道路受阻';if(target)this.assign([h.id],target);continue;}if(this.tile(x,y).kind==='river'&&!this.at(x,y)&&s.tick%6!==0)continue;h.path.shift();h.x=x;h.y=y;h.status=this.tile(x,y).kind==='river'&&!this.at(x,y)?'乘船':'前往工作';}continue;}
  if(h.field){this.workField(h);continue;}
  const b=s.buildings.find(b=>b.id===h.target);if(!b){h.status='待命';h.stamina=Math.min(this.people[h.id].health,h.stamina+.04);continue;}
- if(h.stamina<10){h.status='休息';h.stamina+=.4;continue;}h.status='工作';h.stamina=Math.max(0,h.stamina-.015);const def=this.people[h.id],fit=professions[b.kind]===def.profession;
+ if(h.stamina<10){h.status='休息';h.stamina+=.4;continue;}h.status='工作';h.stamina=Math.max(0,h.stamina-.015);const def=this.people[h.id],fit=suitability(this,h,b).fit;
  if(b.progress<1){b.progress=Math.min(1,b.progress+(1+def.strength/100)/(definitions[b.kind].days*RULES.dayTicks));if(b.progress===1){relocate(s);this.note(`${definitions[b.kind].name}完工。`);}}else {
   b.scale=Math.min(b.level*2,b.scale+(fit?.002:.001));
   if(b.kind==='barracks'){

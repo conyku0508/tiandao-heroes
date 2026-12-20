@@ -21,10 +21,13 @@ export function validateSave(value:unknown):State {
  if(new Set(s.heroes.map(h=>h.id)).size!==people.length||!s.heroes.every((h,i)=>h.id===i&&people[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=people[h.id].health&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
  const cell=(i:number)=>Number.isInteger(i)&&i>=0&&i<SIZE*SIZE;
  if(s.cleared!==undefined&&(!Array.isArray(s.cleared)||!s.cleared.every(cell)||new Set(s.cleared).size!==s.cleared.length))throw Error('整地紀錄損毀');
- if([s.weapons,s.forgeTicks].some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0))||(s.forgeTicks??0)>=RULES.dayTicks)throw Error('鍛造紀錄損毀');
+ if([s.weapons,s.forgeTicks,s.fame].some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0))||(s.forgeTicks??0)>=RULES.dayTicks)throw Error('鍛造紀錄損毀');
  const active=new Set<number>();
  for(const h of s.heroes){
+  const r=h.recovery;
+  if(r!==undefined&&(!r||!Number.isSafeInteger(r.until)||r.until<=s.tick||r.until>s.tick+5*RULES.dayTicks||!['醫館','醫生處','原地'].includes(r.place)||h.field||h.target!==null))throw Error('療傷紀錄損毀');
   const f=h.field;
+  if(f?.animal!==undefined&&!['狼','熊','虎'].includes(f.animal))throw Error('猛獸資料損毀');
   if(f===undefined)continue;
   if(!f||!['hunt','clear'].includes(f.kind)||h.target!==null||!cell(f.tile)||active.has(f.tile)||
     (h.path.at(-1)??(h.y*SIZE+h.x))!==f.tile||!Number.isInteger(f.progress)||f.progress<0||f.progress>=fieldDuration[f.kind])throw Error('林地派工資料損毀');

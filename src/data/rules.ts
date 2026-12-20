@@ -3,6 +3,7 @@ export const SIZE=64;
 export const RULES={version:'prototype-3',dayTicks:240,tickMs:100,seasonDays:30,harvestDays:60,facilityLimit:60};
 export const definitions={
  headquarters:{name:'聚義堂',cost:0,days:1,terrain:['plain'],description:'山寨議事與物資管理所在。'},
+ clinic:{name:'醫館',cost:200,days:6,terrain:['plain'],description:'完工後療傷縮至兩日，有醫生時只需一日。'},
  housing:{name:'民居',cost:0,days:1,terrain:['plain'],description:'聚落民居。住民由完工的生產設施安置。'},
  farmland:{name:'耕地',cost:120,days:8,terrain:['plain','hill'],description:'村民適職。半年收成，受肥沃度與市場影響。'},
  fishery:{name:'漁場',cost:180,days:10,terrain:['plain'],description:'船夫適職，必須鄰水。每季收成。'},

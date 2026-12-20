@@ -114,3 +114,27 @@
 @media(max-height:307px){
  #panel .report-body p{font-size:11px}
 }
+#jobs,#region{font:600 14px serif;background:#f5f3eb;color:#173a5c;border:1px solid #87867e;height:44px;max-width:78px}
+footer.collapsed #jobs,#roster button[hidden]{display:none}
+#panel #bio{position:absolute;right:57px;top:3px;font-size:14px;height:40px;min-width:48px;padding:0}
+#panel:has(#story:not([hidden])) .profile{display:none}
+#story{font-size:14px;line-height:1.5;padding:6px;min-height:70px;background:#fffdf4}
+#panel .worklist small{color:#285173}
+#panel .worklist .row:has(input:disabled){opacity:.65}
+#panel .orders button:disabled{opacity:.55}
+#region{width:100%;max-width:145px;height:36px}
+@media(max-height:500px){
+ .classic #roster{max-width:calc(100vw - 294px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+ #roster button{flex-direction:column;gap:0}
+ #roster button span{display:block;font:600 11px/13px serif}
+ #roster button canvas{height:30px;width:30px}
+ #jobs{width:64px;font-size:13px}
+ #panel .grid{grid-template-columns:repeat(4,1fr)}
+ #panel[data-page=build]:not(.placing){width:min(410px,72vw)}
+ #panel .grid small{font-size:10px}
+ #panel #bio{height:44px;right:52px}
+ #panel:has(#bio) h2{font-size:14px;letter-spacing:0}
+ #panel .worklist small{font-size:10px}
+ #panel .report-body[data-sheet="4"] p{font-size:12px;line-height:1.25}
+}
+@media(max-width:650px){.classic #date{font-size:9px}.classic header{gap:3px}}

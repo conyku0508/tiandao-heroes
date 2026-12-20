@@ -1,20 +1,21 @@
+import {outfit,implement,animal,costume} from './Insignia';
+import type {Beast} from '../systems/duties';
 import type {Activity} from '../systems/activity';
 
 // One reusable double-resolution surface per actor, independent of the length
 // of a campaign, number of jobs or map size. Feet are anchored at (32,52).
 const ink='#301f23',brass='#ffc960',skin='#f2ad73',steel='#d2edf1';
-const coats=['#bd6d28','#384972','#76513e','#9d3630','#31446a','#c78832','#2f635f','#765596','#484678','#a33129','#794627','#994534','#275e50','#a12626','#395080','#49567a'];
 export class Motion {
  private stamps:string[]=[];
- draw(scene:Phaser.Scene,id:number,base:string,job:Activity,frame:number,left:boolean){
-  const key='actor-'+id,stamp=base+job+frame+String(left);
+ draw(scene:Phaser.Scene,id:number,base:string,job:Activity,frame:number,left:boolean,name:string,kind:Beast='狼'){
+  const key='actor-'+id,stamp=name+kind+base+job+frame+String(left);
   if(this.stamps[id]===stamp)return key;
   const tex=scene.textures.exists(key)?scene.textures.get(key) as Phaser.Textures.CanvasTexture:scene.textures.createCanvas(key,208,120)!;
   const c=tex.getContext();
   c.clearRect(0,0,208,120);c.save();c.scale(2,2);c.translate(32,52);
   if(left)c.scale(-1,1);
   const image=scene.textures.get(base).getSourceImage() as HTMLCanvasElement;
-  const coat=coats[Number(base.match(/\d+$/)?.[0])%16]||coats[2];
+  const d=costume(name),coat=d.coat;
   const a=frame*Math.PI/6,s=Math.sin(a),v=Math.cos(a),hit=(1-v)*.5;
   const walk=job==='walk',idle=job==='idle',dig=job==='farm'||job==='clear',strike=job==='build'||job==='forge';
   const bow=job==='hunt',slash=job==='fight'||job==='train';
@@ -35,26 +36,29 @@ export class Motion {
   const lean=dig||strike||slash?hit*4:walk?2:s*.8;
   oval(0,-1,14,3,'#21191b66','#0000');
   for(const side of [-1,1]){
-   const foot=side*(5+s*(walk?8:idle?1.6:1)),lift=Math.max(0,side*v)*(walk?5:idle?2:1);
+   const foot=side*(4+s*(walk?7:idle?.9:1)),lift=Math.max(0,side*v)*(walk?5:idle?2:1);
    const knee=side*4+lift;
-   line(ink,6,side*3,-12+bob,knee,-7-lift,foot,-3-lift,foot+2,-2-lift);
+   line(ink,5,side*3,-12+bob,knee,-7-lift,foot,-3-lift,foot+2,-2-lift);
    line('#84614b',3,side*3,-12+bob,knee,-7-lift,foot,-4-lift);
-   line(steel,1,foot-1,-2-lift,foot+4,-2-lift);
+   line('#b38652',1,foot-2,-5-lift,foot+1,-5-lift);
+   line(steel,.65,foot-1,-2-lift,foot+4,-2-lift);
   }
   // Retain each officer's original head, shoulders and embroidered tunic.
   c.save();c.translate(lean,bob);
-  c.beginPath();c.moveTo(-22,-44);c.lineTo(22,-44);c.lineTo(22,-22);
-  c.lineTo(8,-20);c.lineTo(7,-14);c.lineTo(10,-9);c.lineTo(0,-7);
-  c.lineTo(-11,-9);c.lineTo(-8,-20);c.lineTo(-22,-23);c.closePath();c.clip();
-  const w=42*image.width/image.height;
-  c.drawImage(image,-w/2,-42,w,42);c.restore();
+  const w=37*image.width/image.height;
+  c.drawImage(image,0,0,image.width,image.height*.55,-w/2,-43,w,20.35);
+  outfit(c,d);c.restore();
   function arm(side:number,x:number,y:number){
    const sx=lean+side*6,sy=bob-19,ex=(sx+x)*.5+side*2,ey=(sy+y)*.5+2;
-   line(ink,7,sx,sy,ex,ey,x,y);line(coat,5.2,sx,sy,ex,ey,x,y);
+   line(ink,5.2,sx,sy,ex,ey,x,y);line(coat,4,sx,sy,ex,ey,x,y);
+   line(ink,7.4,sx,sy,ex,ey);line(coat,6.2,sx,sy,ex,ey);
+   if(d.role==='武將'||/盔|纓/.test(d.hat)){
+    oval(sx,sy,4,2.6,'#494651');line(brass,1,sx-3,sy+1,sx+3,sy+1);
+   }
    line('#ffffff55',1.3,sx-1,sy-1,ex-1,ey-1);
    line('#1f131855',1,sx+1,sy+1,ex+1,ey+1);
-   line(brass,1.2,ex-1,ey-1,ex+1,ey+1);
-   oval(x,y,2.4,2.2,skin);
+   line(brass,1.5,ex-1,ey,ex+1,ey);
+   oval(x,y,1.8,1.7,skin);
   }
   let x=10+lean,y=-12+bob;
   if(walk||idle){x+=s*(walk?8:2);y-=Math.abs(s)*3;if(idle)y+=2;}
@@ -122,13 +126,16 @@ export class Motion {
   }
   if(job==='fight'||bow){
    c.save();c.translate((bow?50:38)+4*s,-7-2*Math.abs(v));
-   oval(0,0,10,6,'#533228');oval(-7,0,5,5,'#83503b');
-   line(ink,3,-5,2,-5+s*3,6);line(ink,3,5,3,5-s*3,6);
-   line(ink,3,-8,-3,-8,-7);line('#ffdc7c',1.3,-10,-1,-9,-1);
-   line(steel,1.7,-10,3,-14,2,-15,0);c.restore();
+   animal(c,kind,s);c.restore();
   }
   arm(1,x,y);
   arm(-1,bow?frame<6?14-frame*2:12:dig||strike||slash?x-6:-10+lean-s*(walk?8:2),bow?-17:dig||strike||slash?y+3:(idle?-10:-12)+bob-2*Math.abs(s));
+  if(idle||walk){
+   implement(c,d.gear,x,y);
+   if(d.gear.startsWith('雙')){
+    c.save();c.scale(-1,1);implement(c,d.gear,10-lean+s*(walk?8:2),(idle?-10:-12)+bob-2*Math.abs(s));c.restore();
+   }
+  }
   c.restore();tex.refresh();this.stamps[id]=stamp;
   return key;
  }

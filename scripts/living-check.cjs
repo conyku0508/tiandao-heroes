@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(20000);
-  await p.goto('http://127.0.0.1:5173/tiandao-heroes/?test&canvas');
+  await p.goto((process.env.BASE||'http://127.0.0.1:5173/tiandao-heroes/')+'?test&canvas');
   await p.waitForFunction(()=>!document.querySelector('#start').disabled);
   const check=async selector=>{
    const over=await p.locator(selector).evaluate(el=>[el.scrollHeight-el.clientHeight,el.scrollWidth-el.clientWidth]);
@@ -53,9 +53,10 @@ const assert=require('node:assert/strict');
   await p.tap('[data-sound=music]');assert.equal(await p.evaluate(()=>__game.audio.track.paused),true);
   await p.tap('.close');
   await p.tap('[data-officer="0"]');await p.tap('#hero-hunt');
-  const [x,y]=await p.evaluate(()=>{
+  const [x,y]=await p.evaluate(async()=>{
+   const {beast}=await import("./src/systems/duties.ts");
    const {scene,world}=__game;
-   const t=world.tiles.filter(t=>t.kind==='forest'&&t.z===0).sort((a,b)=>Math.hypot(a.x-30,a.y-28)-Math.hypot(b.x-30,b.y-28))[0];
+   const t=world.tiles.filter(t=>t.kind==='forest'&&t.z===0&&beast(world,t.y*64+t.x)==='狼').sort((a,b)=>Math.hypot(a.x-30,a.y-28)-Math.hypot(b.x-30,b.y-28))[0];
    scene.cameras.main.centerOn((t.x-t.y)*32+2048,(t.x+t.y-t.z)*16+96);
    return [t.x,t.y];
   });
@@ -69,11 +70,11 @@ const assert=require('node:assert/strict');
   await shot('living-hunt');
   await p.tap('[data-speed="2"]');await p.waitForTimeout(360);assert.notEqual(await snap(),a);
   await p.waitForFunction(()=>__game.world.state.heroes[0].field?.progress>=75);
-  await shot('living-boar');
+  await shot('living-wolf');
   await p.tap('[data-speed="4"]');
   await p.waitForFunction(()=>!__game.world.state.heroes[0].field);
   await p.tap('[data-speed="0"]');
-  assert.ok(await p.evaluate(()=>__game.world.state.food>1600));
+  assert.ok(await p.evaluate(()=>__game.world.state.food>1600&&__game.world.state.fame===1));
   await p.reload();await p.tap('#start');
   assert.deepEqual(await p.evaluate(()=>['music','rain','wind'].map(k=>__game.audio.enabled(k))),[false,false,true]);
   assert.deepEqual(errors,[]);

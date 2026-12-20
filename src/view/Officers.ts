@@ -32,6 +32,14 @@ export class Officers {
    this.id=0;this.last=-1;this.current=world;
   this.roster.innerHTML=world.people.map((d,i)=>`<button data-officer="${i}" aria-label="${d.name}"><canvas width="108" height="108" data-portrait="${i}"></canvas><span>${d.name}</span></button>`).join('');
    drawHeroPortraits(this.roster,this.scene);
+   const filter=document.querySelector<HTMLSelectElement>('#jobs')!;
+   filter.replaceChildren(new Option('全職',''),...Array.from(new Set(world.people.map(d=>d.profession))).sort().map(v=>new Option(v,v)));
+   filter.onchange=()=>{
+    for(const b of Array.from(this.roster.querySelectorAll<HTMLButtonElement>('button'))){
+     b.hidden=!!filter.value&&world.people[Number(b.dataset.officer)].profession!==filter.value;
+    }
+    this.roster.scrollLeft=0;
+   };
    this.roster.scrollLeft=0;
   }
   const h=world.state.heroes.find(h=>h.id===this.id)!;
@@ -48,8 +56,8 @@ export class Officers {
   const work=world.state.buildings.find(b=>b.id===h.target);
   for(const node of Array.from(document.querySelectorAll<HTMLElement>('.profile'))){
    const job=activity(world,h);
-   const verb=job==='idle'||h.path.length?h.status:sounds[job];
-   node.nextElementSibling!.textContent=verb+(work?' · '+definitions[work.kind].name:'')+'　('+h.x+', '+h.y+')';
+   const verb=h.recovery?h.status:job==='idle'||h.path.length?h.status:sounds[job];
+   node.parentElement!.querySelector<HTMLElement>('.duty')!.textContent=verb+(work?' · '+definitions[work.kind].name:'')+'　('+h.x+', '+h.y+')';
    node.querySelector<HTMLElement>('.skill:last-child u')!.style.width=h.stamina+'%';
    node.querySelector('.skill:last-child strong')!.textContent=String(Math.floor(h.stamina));
   }
