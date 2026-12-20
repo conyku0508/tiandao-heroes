@@ -1,0 +1,142 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>天導群英錄｜指令手冊 v13</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e7e1d4;color:#263836;font:16px/1.65 'Noto Serif CJK TC',serif}
+nav{position:sticky;top:0;background:#173e44;padding:10px;display:flex;gap:12px;justify-content:center}
+select,input{font:inherit;max-width:45%;min-height:40px}
+main{max-width:850px;margin:auto}
+article{padding:clamp(12px,4vw,42px);margin:10px 0;background:#fffcf3;scroll-margin-top:60px}
+header{border-bottom:2px solid #bd8e47;padding-bottom:8px;display:flex;justify-content:space-between;color:#704325;font-weight:bold;letter-spacing:2px}
+h1{font-size:29px;margin:14px 0 5px;color:#133941}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d8cdb5;padding:9px;text-align:left;vertical-align:top}th{background:#1c454a;color:white}
+td:first-child{width:21%;color:#7b3921;font-weight:bold}tr:nth-child(odd){background:#f1ecde}
+footer{margin:16px 0;border-left:3px solid #bd8e47;padding:8px 12px;color:#57402d}
+a{color:#1d5255}#empty{display:none;text-align:center}
+@media(max-width:600px){body{font-size:14px}td,th{padding:5px}}
+@page{size:A4;margin:14mm}
+@media print{body{background:white;font-size:14px;print-color-adjust:exact}article{margin:0;padding:10px;break-after:page;display:block!important}article:last-child{break-after:auto}nav,#empty{display:none!important}td,th{padding:8px}tr{break-inside:avoid}}
+</style><nav><select aria-label="跳至章節"><option value="s1">01　從二龍山開始</option><option value="s2">02　選單索引</option><option value="s3">03　劇本、地圖與時間</option><option value="s4">04　十一區與要塞</option><option value="s5">05　營建、派工與民生</option><option value="s6">06　生產、防禦與野外</option><option value="s7">07　好漢、德性與職業</option><option value="s8">08　人事與外交</option><option value="s9">09　商品交易與軍備</option><option value="s10">10　遠征、戰術與結局</option><option value="s11">11　攻略差異與查證</option></select><input type=search placeholder="查找指令或條件" aria-label="查找"></nav><p id="empty">查無章節，請換個關鍵字。</p><main>
+<article id="s1"><header>天導群英錄　指令手冊 <span>v13　／　01</span></header><h1>從二龍山開始</h1><p>先看新造型，再讓一座山寨動起來。手機請橫放。</p><table><thead><tr><th>步驟</th><th>操作</th><th>看到什麼</th></tr></thead><tbody>
+<tr><td>一　開局</td><td>1106 年 1 月 → 魯智深 → 劇本原址</td><td>二龍山，首領加八位同伴。讀取存檔會回到原先的劇本。</td></tr>
+<tr><td>二　認人</td><td>左側 ＋ 到 200%，點底欄姓名，再關人物窗</td><td>鏡頭移到人物身邊。待命、步行採用新整身圖，作業動作仍用舊骨架。</td></tr>
+<tr><td>三　擴寨</td><td>營建 → 軍營 → 綠色空地 → 確認</td><td>再點工地派工，選 4×。優先派臂力高的好漢。</td></tr>
+<tr><td>四　添人</td><td>指令 → 人事 → 點人名</td><td>立即扣聘金。回地圖查看名冊，清除職業篩選可看所有人。</td></tr>
+<tr><td>五　整軍</td><td>指令 → 軍備 → 徵兵</td><td>軍營必須完工。連續徵兵須回地圖讓日期跨日。建練兵場後可花糧練兵。</td></tr>
+<tr><td>六　出征</td><td>指令 → 遠征 → 選待命好漢和要塞</td><td>選佔領或掠奪。交鋒頁先進軍到一格，再以近攻收尾。</td></tr>
+<tr><td>七　封存</td><td>指令 → 存檔，或關閉後點工具列存檔</td><td>重開同一瀏覽器，選讀取存檔。遠征途中可回指令繼續。</td></tr>
+</tbody></table><footer>指令會暫停時間，關閉後手動選倍速。所有 H5 費用、增益、敵軍數量與傷害公式均為暫定。這是依公開攻略編寫的操作與設計對照，並非官方說明書。</footer></article>
+<article id="s2"><header>天導群英錄　指令手冊 <span>v13　／　02</span></header><h1>選單索引</h1><p>依玩家提供的繁中 PC 畫面整理頂層選單，再依攻略歸類。字樣模糊或未見的子選單不當作已核實項目。</p><table><thead><tr><th>PC 選單／情境</th><th>原作功能線索</th><th>H5 對應入口及差異</th></tr></thead><tbody>
+<tr><td>檔案</td><td>進度管理、重新開始</td><td>存檔、讀檔。手動進度一份，存在本機 IndexedDB。換裝置不會同步。</td></tr>
+<tr><td>資訊</td><td>人物、要塞、土地與全境</td><td>好漢、寨務、點地格。沒有全境勢力圖。</td></tr>
+<tr><td>對外</td><td>友誼、盟約、挑釁與索物</td><td>指令 → 外交。以地區代表勢力，尚未做挑釁、索物。</td></tr>
+<tr><td>我方勢力</td><td>領地、物資、首領與部屬</td><td>寨務、指令 → 軍備。只有本寨能進入經營畫面。</td></tr>
+<tr><td>要塞經營</td><td>建設、工作、生產與住民</td><td>營建、好漢、寨務、指令 → 內政與交易。</td></tr>
+<tr><td>人事</td><td>錄用、結義、賞賜</td><td>指令 → 人事／賞賜。未設俘虜營。</td></tr>
+<tr><td>軍事</td><td>軍備、徵兵、練兵、遠征</td><td>指令 → 軍備／遠征。單將帶隊。</td></tr>
+<tr><td>閒暇／其他</td><td>休養、警戒及其他活動</td><td>人物 → 休息／狩獵。未做自動巡防或獨立閒暇事件。</td></tr>
+<tr><td>設定／版本資訊</td><td>系統控制與版本</td><td>聲音、地格、時間控制。開局標題可查版本。</td></tr>
+<tr><td>流浪</td><td>地區間移動、舉兵</td><td>只在開局選址。沒有途中事件。</td></tr>
+<tr><td>戰場</td><td>配置、行進、攻擊與退兵</td><td>指令 → 交鋒。以距離和回合呈現。</td></tr>
+</tbody></table><footer>本手冊使用「攻略」表示二手資料記載。「暫定」指本作自行設計；「未做」表示遊戲內沒有該指令。無法確認原作所有版本、隱藏事件與逐層選單。</footer></article>
+<article id="s3"><header>天導群英錄　指令手冊 <span>v13　／　03</span></header><h1>劇本、地圖與時間</h1><p>流浪開局在攻略中可逐區移動，沿途有金、糧、士兵變動或結識好漢的機會。抵達地區後可等待尋得要塞再決定舉兵。</p><table><thead><tr><th>項目</th><th>H5 操作</th><th>結果或限制</th></tr></thead><tbody>
+<tr><td>1101 年 4 月</td><td>魯智深、楊志、武松、林沖、史進</td><td>前四位流浪首領簡化為直接立寨。</td></tr>
+<tr><td>1106 年 1 月</td><td>魯智深、晁蓋、李俊、李應、樊瑞、宋江、李逵</td><td>適合比較各地開局。晁蓋預設在梁山泊。</td></tr>
+<tr><td>1121 年 1 月</td><td>宋江、田虎、王慶、方臘、耶律輝</td><td>梁山一百零八人已到齊。全部劇本合計 17 種開局。</td></tr>
+<tr><td>定位</td><td>單指拖曳、雙指縮放、滾輪、＋／－、小地圖</td><td>點下方頭像定位。按房屋圖示回中央。</td></tr>
+<tr><td>選取</td><td>點地圖人物、設施或地面</td><td>人物有箭頭。地格可切換，地面可查看高度和肥沃度。</td></tr>
+<tr><td>時間</td><td>暫停、1×、2×、4×</td><td>暫定每日 24、12、6 秒。遊戲每月十日，冬季自十二月至二月。</td></tr>
+<tr><td>聲音</td><td>聲音 → 分頁切換</td><td>音樂、操作、走路、划船、工作、雨與風等共 17 項，各自記憶。</td></tr>
+<tr><td>地形</td><td>道路、林地、河川、崖壁</td><td>可徒步繞路或渡河，林地與水面較慢，兩格高差過大無法直達。</td></tr>
+</tbody></table><footer>目前無法在不同要塞之間搬遷整座山寨。舊檔沿用其原始地形，切換自選要塞須開新局。</footer></article>
+<article id="s4"><header>天導群英錄　指令手冊 <span>v13　／　04</span></header><h1>十一區與要塞</h1><p>數字為攻略中的主要設施上限。東京不開放自選，僅作最終目標。</p><table><thead><tr><th>地區</th><th>要塞與上限</th></tr></thead><tbody>
+<tr><td>遼</td><td>燕京 175</td></tr>
+<tr><td>河北</td><td>北京 228　高唐州 211　東昌府 211　凌州 205　汾陽 197　枯樹山 196　曾頭市 131　蓋州 120　飲馬川 104　薊州 103</td></tr>
+<tr><td>山東</td><td>登雲山 164　濟州 160　東平府 157　青州 140　梁山泊 137　瓦罐寺 130　清風山 122　二龍山 116　桃花山 115　登州 88</td></tr>
+<tr><td>京畿</td><td>東京 ---　孟州 163　牛頭山 133</td></tr>
+<tr><td>河南</td><td>河南府 160　宛州 122</td></tr>
+<tr><td>陝西</td><td>少華山 171　華州 111</td></tr>
+<tr><td>淮西</td><td>南豐府 196　房山 115　山南州 108</td></tr>
+<tr><td>湖北</td><td>黃門山 143　揭陽鎮 133</td></tr>
+<tr><td>湖南</td><td>江州 194</td></tr>
+<tr><td>淮南</td><td>芒碣山 131　李家莊 118　祝家莊 73</td></tr>
+<tr><td>江南</td><td>蘇州 203　清溪 170　榆柳莊 155　杭州 134</td></tr>
+</tbody></table><footer>分區依遊戲資料，非現代行政區。40 個可選要塞各有地形配置。未個別查證的地區採分區生成規則。自選會保留原有劇本人馬。</footer></article>
+<article id="s5"><header>天導群英錄　指令手冊 <span>v13　／　05</span></header><h1>營建、派工與民生</h1><p>選人再選營建可指定工人。先選營建則須在放置後另派工。完工後工作可增加設施規模。</p><table><thead><tr><th>設施</th><th>攻略中的適職與功能</th><th>本作狀態</th></tr></thead><tbody>
+<tr><td>本營</td><td>調配物資、施糧、指揮</td><td>聚義堂不可拆除。指令 → 內政可花 100 糧提升民心。</td></tr>
+<tr><td>耕地</td><td>村民，半年收糧，受肥沃度與市場影響</td><td>每 60 日收成。近市場有加成。</td></tr>
+<tr><td>漁場</td><td>船夫，須臨水，按季收糧</td><td>每 30 日結算。未做魚群耗盡。</td></tr>
+<tr><td>酒館</td><td>酒商，按季收入，吸引旅人</td><td>有酒館時降低聘金，非旅人實際停留。</td></tr>
+<tr><td>鬧市</td><td>藝人，招徠旅人並賺錢</td><td>未做。</td></tr>
+<tr><td>市場</td><td>商人，影響流通與鄰田</td><td>季稅與鄰田效果。指令交易不以市場為前提。</td></tr>
+<tr><td>藥鋪</td><td>醫生，加速康復</td><td>醫館縮短狩獵負傷，未做藥品銷售。</td></tr>
+<tr><td>軍營</td><td>徵兵速度受人口影響</td><td>可徵兵，也暫代鐵匠鋪，派工生產武器。</td></tr>
+<tr><td>練兵場</td><td>力士或二級刁民提升士氣</td><td>建成後在軍備頁消耗糧食操練。</td></tr>
+<tr><td>民居</td><td>聚落住民</td><td>住民分配至已完工生產設施，民居本身不增加容量。</td></tr>
+</tbody></table><footer>點建築可派工或拆除，推薦順序先比適職再比能力。內政可將耕地、漁場、市場、酒館升至三級，兩次分別需 200、400 金。寨務可調稅，稅率高於 25% 將影響民心。</footer></article>
+<article id="s6"><header>天導群英錄　指令手冊 <span>v13　／　06</span></header><h1>生產、防禦與野外</h1><p>攻略提到各設施保留部分收入購糧，缺糧影響滿意與生產。H5 使用全寨共用糧倉，尚未逐設施撮合買賣。</p><table><thead><tr><th>項目</th><th>攻略用途</th><th>本作替代或缺項</th></tr></thead><tbody>
+<tr><td>牧場</td><td>山居者，近林養馬，半年結算</td><td>未做，軍馬可交易。</td></tr>
+<tr><td>道觀</td><td>道士，近林製符，增加森林值</td><td>未做，道符可交易。</td></tr>
+<tr><td>鐵匠鋪</td><td>匠人，近水打造武器</td><td>軍營代製，可交易。</td></tr>
+<tr><td>造船場</td><td>二級匠人，臨水造船</td><td>未做，軍船可交易。</td></tr>
+<tr><td>瞭望台</td><td>三級刁民，可用於防衛出兵</td><td>未做敵軍攻寨。</td></tr>
+<tr><td>柵欄</td><td>二級學士，延緩入侵</td><td>可建，阻擋一般通行。</td></tr>
+<tr><td>陷阱</td><td>盜賊設置，削弱踩中者</td><td>未做戰場陷阱與拆陷阱。</td></tr>
+<tr><td>水閘</td><td>三級匠人，控制水勢</td><td>未做。</td></tr>
+<tr><td>道路與橋梁</td><td>交通與生產選址</td><td>可鋪路、架橋。橋須建在水面上。</td></tr>
+<tr><td>整地、植樹</td><td>調整林地</td><td>選人 → 整地 → 點林地。未做植樹。</td></tr>
+<tr><td>狩獵、警戒</td><td>除獸與防盜</td><td>選人 → 狩獵 → 點林地。勝得糧與民望，未做主動巡邏與擒賊。</td></tr>
+</tbody></table><footer>攻略描述狼快、熊力強、虎多見於秋冬。本作採派遣狩獵。戰敗療傷 5 日，醫生或醫館擇一為 2 日，兩者兼具為 1 日。颶風破壞與瘟疫減員尚未實作。</footer></article>
+<article id="s7"><header>天導群英錄　指令手冊 <span>v13　／　07</span></header><h1>好漢、德性與職業</h1><p>人物窗可切換能力與列傳。臂力、技能、智力分別關係近攻、遠射與術法。體力代表行動餘力。忠義、仁愛、勇氣是性格依據。</p><table><thead><tr><th>攻略職業</th><th>攻略提到的成長途徑</th><th>最高稱號</th></tr></thead><tbody>
+<tr><td>村民</td><td>耕地</td><td>土豪</td></tr>
+<tr><td>船夫</td><td>漁場</td><td>大水賊</td></tr>
+<tr><td>酒商</td><td>酒館</td><td>酒館主</td></tr>
+<tr><td>藝人</td><td>鬧市</td><td>台柱</td></tr>
+<tr><td>商人</td><td>市場</td><td>富翁</td></tr>
+<tr><td>醫生</td><td>藥鋪</td><td>神醫</td></tr>
+<tr><td>道士</td><td>道觀</td><td>真人</td></tr>
+<tr><td>匠人</td><td>鐵匠鋪、造船場</td><td>巨匠</td></tr>
+<tr><td>山居者</td><td>牧場、植樹</td><td>山大王</td></tr>
+<tr><td>盜賊</td><td>陷阱、竊盜</td><td>怪盜</td></tr>
+<tr><td>刁民</td><td>練兵、戰場吶喊</td><td>豪傑</td></tr>
+<tr><td>少女、色男</td><td>錄用與戰場魅惑</td><td>傾國、貴公子</td></tr>
+<tr><td>學士</td><td>外交、修柵</td><td>翰林</td></tr>
+<tr><td>力士</td><td>練兵、軍營與練兵場施工</td><td>金剛</td></tr>
+</tbody></table><footer>表格是原作參考，H5 有職業適配，未完成十五職的五級成長與雙職。350 人名冊中 20 人七項有據、19 人部分有據，其餘能力暫定。缺少德性資料者無法判定結義。</footer></article>
+<article id="s8"><header>天導群英錄　指令手冊 <span>v13　／　08</span></header><h1>人事與外交</h1><p>攻略中的流浪好漢會經過要塞，酒館和鬧市能讓他們停留。原作有進言、交涉、俘虜錄用等過程。本作採明碼聘請。</p><table><thead><tr><th>指令</th><th>必要條件</th><th>效果</th></tr></thead><tbody>
+<tr><td>人事 → 錄用</td><td>從尚未入寨的梁山一百零八人中顯示至多三人</td><td>按日輪換，點人名即付款。酒館、首領仁愛與民望可降低聘金。</td></tr>
+<tr><td>賞賜 → 賞賜兵器</td><td>非首領，每人限一次，庫存至少一件</td><td>扣一件武器，出征時提高攻勢。未做全物品裝備與丹藥。</td></tr>
+<tr><td>賞賜 → 義結金蘭</td><td>首領與部屬的最高德性相同，最多十人</td><td>結義者指揮時減少反擊損失。德性並列依忠義、仁愛、勇氣排序。</td></tr>
+<tr><td>外交 → 訪問</td><td>選外地，支付 80 金</td><td>友好增加 25，上限 100。</td></tr>
+<tr><td>外交 → 締盟</td><td>友好達 50</td><td>盟期九個月，共 90 個遊戲日。期間禁止攻打該區。</td></tr>
+<tr><td>外交 → 解盟</td><td>選地區</td><td>結束盟約，友好歸零。</td></tr>
+</tbody></table><footer>原攻略另見學士等級、盟國借道、索討物品、挑釁、竊盜、迷魂藥及營救俘虜。這些尚未開放。攻略稱可招募 358 人，和本作的 350 人圖鑑、108 人錄用池是不同範圍。</footer></article>
+<article id="s9"><header>天導群英錄　指令手冊 <span>v13　／　09</span></header><h1>商品交易與軍備</h1><p>原攻略說明市場會隨供需變動。本作提供五種商品的固定批量買賣。按鈕上的金額是整批價格。</p><table><thead><tr><th>商品</th><th>每批買價／賣價</th><th>本作效果</th></tr></thead><tbody>
+<tr><td>糧食 ×100</td><td>40 ／ 28</td><td>供日常消耗、施糧、徵兵、練兵及出征。</td></tr>
+<tr><td>武器 ×10</td><td>80 ／ 56</td><td>增加部隊攻勢，最多按現有兵力計入。也可賞賜。</td></tr>
+<tr><td>軍馬 ×10</td><td>120 ／ 84</td><td>軍馬不少於出發兵力時，直接從一格距離開戰。</td></tr>
+<tr><td>軍船 ×10</td><td>90 ／ 63</td><td>開戰時，缺船的兵員每十二人損失一人。</td></tr>
+<tr><td>道符 ×20</td><td>50 ／ 35</td><td>療傷用四十張，召兵用六十張。</td></tr>
+</tbody></table><footer>軍備 → 徵兵需軍營、人口、金與糧各 60。每日一次，徵集人口五分之一向上取整，最多一百。練兵場每次耗 30 糧，士氣加 15，上限 100。原作每人帶兵量、軍資配給、訓練排隊及動態物價仍待開發。</footer></article>
+<article id="s10"><header>天導群英錄　指令手冊 <span>v13　／　10</span></header><h1>遠征、戰術與結局</h1><p>遠征由一人領全寨兵力，最多三十回合。先選待命好漢與目標，需至少二十兵、五十金、一百糧和十點體力。</p><table><thead><tr><th>指令</th><th>體力與門檻</th><th>本作效果</th></tr></thead><tbody>
+<tr><td>進軍</td><td>體力至少 10</td><td>距離減一格，會受反擊。</td></tr>
+<tr><td>試探／頑強／果斷突擊</td><td>5 ／ 10 ／ 30，距離一格</td><td>臂力影響戰果，只有近攻可取勝。</td></tr>
+<tr><td>普通／連續射擊／狙擊</td><td>10 ／ 20 ／ 30，狙擊需技能 80</td><td>技能影響傷害，敵人至少留下最後一兵。</td></tr>
+<tr><td>落石／放火</td><td>10 ／ 5，臂力或智力至少 60</td><td>分別按臂力或智力造成傷害。</td></tr>
+<tr><td>妖術</td><td>40，僅道士</td><td>依智力傷敵。未做範圍地圖。</td></tr>
+<tr><td>道符療傷</td><td>5，四十張符</td><td>回復 35 體力，不超出上限。</td></tr>
+<tr><td>召集士兵</td><td>5，六十張符</td><td>召回本場散兵。</td></tr>
+<tr><td>休息／撤退</td><td>0</td><td>休息回復 5 體力，仍受反擊。撤退保留剩餘兵力。</td></tr>
+<tr><td>掠奪勝利</td><td>不佔領</td><td>獲金 320、糧 350、民望 20。</td></tr>
+<tr><td>佔領勝利</td><td>記入軍備頁</td><td>獲民望 100，未開放分寨經營。</td></tr>
+</tbody></table><footer>民望達 1000 後，須在 1128 年前以佔領攻下東京。攻下即判擒獲高俅。本作仍可在逾期後經營。交鋒期間時間停止，關閉指令不會撤軍，重新按指令即可繼續。</footer></article>
+<article id="s11"><header>天導群英錄　指令手冊 <span>v13　／　11</span></header><h1>攻略差異與查證</h1><p>本表記錄尚未在 H5 重現的戰場規則，便於後續設計。以下細節屬攻略記載，沒有按鈕可直接執行。</p><table><thead><tr><th>原作項目</th><th>攻略線索與本作缺口</th></tr></thead><tbody>
+<tr><td>出征範圍</td><td>原作涉及鄰接地區、領地與盟國借道。本作除本寨、盟區、已佔地與東京條件外可直接選點。</td></tr>
+<tr><td>本陣與布陣</td><td>原作可設本陣、配兵、多將協作，涉及水道、陷阱及設施。H5 先用距離值代替。</td></tr>
+<tr><td>圍攻與單挑</td><td>攻略記載圍攻耗體 15，敵旁至少兩名友軍；單挑耗體 5。本作未做多人戰場。</td></tr>
+<tr><td>道符與混亂</td><td>攻略提到陰天可花一百張符使敵混亂，另有吶喊、酒盛、魅惑與擅自行動。未實作。</td></tr>
+<tr><td>破壞與俘虜</td><td>攻略記載破壞建築可能得寶，俘虜可收押、錄用或被救走。本作僅結算固定戰果。</td></tr>
+<tr><td>事件與終局</td><td>原攻略以聲望、聖旨、擒高俅為主線。本作暫以民望兼作聲望，無獨立朝廷與金軍事件。</td></tr>
+</tbody></table><footer>資料依據見下方連結。介面名稱另參照玩家提供的原作截圖。攻略未詳述的公式沒有視為原作數值。巴哈討論先前回傳 403，未列作查證依據。</footer><p>參考來源</p><ul><li><a href="https://chiuinan.github.io/game/game/intro/ch/c32/suiko2.htm">青衫攻略｜劇本、設施、人事、交易、戰術與結局</a></li><li><a href="https://wiki3.jp/suikotendo108/name/メニュー">Wiki3｜要塞與職業分類</a></li><li><a href="https://poinsgame.com/suiko2">日文武將攻略｜能力參考</a></li><li><a href="https://gulilu.pixnet.net/blog/posts/26441158">玩家回顧｜遊戲背景與角色印象</a></li></ul></article></main><script>
+const filter=document.querySelector('input'),chapters=document.querySelectorAll('article'),jump=document.querySelector('select');
+filter.oninput=()=>{let n=0;for(const ch of chapters){ch.hidden=!ch.textContent.includes(filter.value.trim());if(!ch.hidden)n++}document.getElementById('empty').style.display=n?'none':'block';jump.selectedIndex=-1;scrollTo(0,0)};
+jump.onchange=()=>{filter.value='';for(const ch of chapters)ch.hidden=false;document.getElementById('empty').style.display='none';document.getElementById(jump.value).scrollIntoView()};
+</script></html>

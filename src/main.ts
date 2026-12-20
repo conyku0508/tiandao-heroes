@@ -1,3 +1,4 @@
+import {council} from "./view/Council";
 import {sites} from './data/maps/basins';
 import {recommended,suitability} from './systems/duties';
 import {identity} from './data/people';
@@ -72,7 +73,7 @@ document.addEventListener('click',e=>{
  }
  if(started&&!button.dataset.sound)audio.beat('ui');
 },true);
-function setSpeed(n:number){scene.speed=n;audio.setScene(n>0,weather(world));document.querySelectorAll<HTMLButtonElement>('#speeds button').forEach(b=>b.classList.toggle('active',Number(b.dataset.speed)===n));}
+function setSpeed(n:number){if(n&&world.state.campaign?.battle){toast('請從指令完成遠征');return}scene.speed=n;audio.setScene(n>0,weather(world));document.querySelectorAll<HTMLButtonElement>('#speeds button').forEach(b=>b.classList.toggle('active',Number(b.dataset.speed)===n));}
 $('speeds').innerHTML=[0,1,2,4].map(n=>`<button data-speed="${n}" aria-label="${n?`${n}倍速`:'暫停'}">${n?n+'×':'暫停'}</button>`).join('');
 $('speeds').onclick=e=>{const b=(e.target as HTMLElement).closest<HTMLButtonElement>('[data-speed]');if(b&&started)setSpeed(Number(b.dataset.speed));};
 const cancel=$('cancel-order');
@@ -197,7 +198,7 @@ function help(tab=0){
  const topics=[
   ['操作','拖曳移動地圖，雙指或滾輪縮放。點地圖人物或下方頭像查看資料。','選 1×、2×、4× 推進時間，每日分別為 24、12、6 秒。暫停仍可下令。切到背景自動暫停。','存檔只保留在本機瀏覽器。重新開啟後選「讀取存檔」。'],
   ['派工','選好漢 → 營建 → 耕地 → 點綠格 → 確認建造。點建築可再派多人。','好漢 → 整地或狩獵 → 點亮起的林地。整地可清林，獵勝得糧與民望，敗休五日。醫生或醫館縮至兩日，兼具只需一日。','軍營派人鍛造兵器。耕地每 60 日、漁場與商業每 30 日結算。'],
-  ['山寨','新局每月 10 日，十二月至二月為雪景。僅模擬單寨，流浪簡化為自行立寨。能力優先採攻略資料，缺值以「—」或暫定標註。','聲音可逐項切換，打開時試聽。暫停只保留音樂和操作聲。','尚無升級、徵兵、完整職業成長、招募、外交、世界地圖與軍事戰鬥。']
+  ['山寨','新局每月 10 日，十二月至二月為雪景。僅模擬單寨，流浪簡化為自行立寨。能力優先採攻略資料，缺值以「—」或暫定標註。','聲音可逐項切換，打開時試聽。暫停只保留音樂和操作聲。','指令提供錄用、交易、擴建與遠征試玩。戰術與費用暫定，詳見手冊。']
  ];
  panel.querySelector('p')!.remove();
  panel.insertAdjacentHTML('beforeend','<div class="sound-tabs">'+topics.map(([title],i)=>
@@ -254,7 +255,7 @@ $('start').onclick=()=>{
  }
  enter();
 };$('continue').onclick=()=>load();
-$('toolbar').onclick=async e=>{const action=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;if(!action)return;close();if(action==='build'){scene.selected=null;openBuild();}if(action==='sound')soundPanel();if(action==='heroes'){assigning=false;openHeroes();}if(action==='overview')overview();if(action==='help')help();if(action==='save'&&!busy){busy=true;try{await saveWorld(world);toast('已儲存至此瀏覽器（IndexedDB）');}catch{toast('儲存失敗，請確認瀏覽器儲存權限');}finally{busy=false;}}if(action==='load'){mode='load';heading('讀取進度','讀檔會取代目前尚未儲存的進度。');panel.insertAdjacentHTML('beforeend','<button id="confirm-load" class="primary wide">確認讀取</button>');$('confirm-load').onclick=()=>load();
+$('toolbar').onclick=async e=>{const action=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;if(!action)return;close();if(action==='build'){scene.selected=null;openBuild();}if(action==='sound')soundPanel();if(action==='heroes'){assigning=false;openHeroes();}if(action==='overview')overview();if(action==='help'){setSpeed(0);if(world.state.choice)council(world,()=>help(),()=>saveWorld(world));else help();}if(action==='save'&&!busy){busy=true;try{await saveWorld(world);toast('已儲存至此瀏覽器（IndexedDB）');}catch{toast('儲存失敗，請確認瀏覽器儲存權限');}finally{busy=false;}}if(action==='load'){mode='load';heading('讀取進度','讀檔會取代目前尚未儲存的進度。');panel.insertAdjacentHTML('beforeend','<button id="confirm-load" class="primary wide">確認讀取</button>');$('confirm-load').onclick=()=>load();
  panel.insertAdjacentHTML('beforeend','<button id="backup" class="wide">從舊制備份重新轉換</button><p>首次讀取或覆蓋舊檔前，自動備份原始進度。重新轉換只替換畫面中的進度，按存檔才寫入。</p>');
  $('backup').onclick=()=>load(true);}};
 $('collapse').onclick=()=>document.querySelector('footer')!.classList.toggle('collapsed');$('zoom-in').onclick=()=>scene.zoomAt(scene.zoom*1.2);$('zoom-out').onclick=()=>scene.zoomAt(scene.zoom/1.2);$('center').onclick=()=>scene.center();

@@ -143,3 +143,17 @@ footer.collapsed #jobs,#roster button[hidden]{display:none}
 #panel:has(#story:not([hidden])) :is(.orders,.virtues,.duty){display:none}
 #story{padding:10px 12px;font-size:clamp(14px,4.5dvh,17px);line-height:1.58;text-align:justify;border:1px solid #b9a887;color:#342d22}
 #story small{display:block;color:#705630;font-size:12px;margin-top:6px;text-align:right}
+#council{box-sizing:border-box;width:min(690px,94vw);max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 12px);height:min(408px,95dvh);max-height:96dvh;padding:4px;border:2px outset #eee;background:#eeeeea;color:#29313a;font-size:15px}
+#council[open]{display:grid;grid-template-rows:44px 1fr 30px;gap:4px}
+#council::backdrop{background:#0d203564}
+.c-title,.c-log{background:linear-gradient(100deg,#152e54,#285780);color:#fff9ea;display:flex;align-items:center;justify-content:space-between;padding-left:12px;letter-spacing:1px}
+.c-log{background:#d8e1e1;color:#15334e;font-size:14px;letter-spacing:0}
+.c-body{display:grid;grid-template-columns:min(26vw,166px) 1fr;min-height:0;gap:8px}
+#council aside{display:grid;grid-template-columns:1fr 1fr;overflow:auto;align-content:start;gap:2px}
+#council section{background:#fffdf5;border:1px inset #c7bfae;overflow:auto;padding:6px;touch-action:pan-y}
+#council p{margin:4px 0 7px;line-height:1.45}
+#council button,#council select{font:inherit;color:#2b3338;min-height:44px;min-width:44px;padding:0 7px}
+#council select{width:100%;background:#fffef9;border:1px solid #a9a087}
+#council section button{margin:2px}
+#council .primary{background:#254b70;color:white}
+@media(max-height:350px){#council{font-size:14px;height:98dvh;grid-template-rows:44px 1fr 25px}#council aside{grid-template-columns:repeat(3,1fr)}#council aside button{padding:0}#council section{padding:3px}}
