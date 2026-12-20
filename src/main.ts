@@ -115,7 +115,7 @@ function openHeroes(page=0){mode='heroes';buildKind=null;scene.preview=null;head
  const pages=Math.ceil(list.length/count);
  if(target)panel.querySelector('h2')!.textContent=definitions[target.kind].name+' · 推薦優先';
  const info=(h:typeof list[number])=>{
-  const role=world.people[h.id].profession;
+  const who=world.people[h.id],role=who.profession+(who.rank??'');
   if(!target||h.recovery)return role+' · '+h.status;
   const {fit,label,value}=suitability(world,h,target);
   return (fit?'★ ':'')+role+' '+label+value+(h.target!==null||h.field?' · 忙':'');

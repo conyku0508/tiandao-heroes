@@ -35,3 +35,19 @@ test('v14 migration limits current stamina and battle energy only on copied save
  assert.equal(s.heroes[2].stamina,90);
  assert.deepEqual(validateSave(copy),copy);
 });
+
+test('farm work trains strength and rank without mutating the shared catalogue',()=>{
+ const w=new World(undefined,5,{leader:'宋江',period:2});
+ const h=w.state.heroes[0],p=w.people[0],before=p.strength;
+ const b=w.state.buildings.find(b=>b.kind==='farmland')!;
+ h.target=b.id;
+ h.practice={strength:2399,rank:4799};
+ w.step();
+ assert.equal(p.strength,before+1);
+ assert.equal(p.rank,4);
+ assert.equal(catalogue()[0].strength,before);
+ const restored=new World(validateSave(w.state));
+ assert.deepEqual(restored.people,w.people);
+ h.practice.skill=-1;
+ assert.throws(()=>validateSave(w.state));
+});

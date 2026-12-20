@@ -1,3 +1,4 @@
+import {validPractice} from '../systems/training';
 import {company,validateCampaign} from '../systems/campaign';
 import {sites} from '../data/maps/basins';
 import {fieldDuration} from '../systems/activity';
@@ -37,7 +38,7 @@ export function validateSave(value:unknown):State {
  }
  const position=(p:{x:number;y:number})=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE;
  if(s.buildings.length>4096||new Set(s.buildings.map(b=>b.id)).size!==s.buildings.length||!s.buildings.every(b=>Number.isInteger(b.id)&&b.id>0&&b.id<s.nextId&&b.kind in definitions&&position(b)&&finite(b.progress)&&b.progress<=1&&finite(b.scale)&&[1,2,3].includes(b.level)))throw Error('建築存檔損毀');
- if(new Set(s.heroes.map(h=>h.id)).size!==people.length||!s.heroes.every((h,i)=>h.id===i&&people[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=people[h.id].health&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
+ if(new Set(s.heroes.map(h=>h.id)).size!==people.length||!s.heroes.every((h,i)=>h.id===i&&validPractice(h.practice)&&people[h.id]&&position(h)&&finite(h.stamina)&&h.stamina<=people[h.id].health&&typeof h.status==='string'&&Array.isArray(h.path)&&h.path.every(i=>Number.isInteger(i)&&i>=0&&i<4096)&&(h.target===null||s.buildings.some(b=>b.id===h.target))))throw Error('人物存檔損毀');
  const cell=(i:number)=>Number.isInteger(i)&&i>=0&&i<SIZE*SIZE;
  if(s.cleared!==undefined&&(!Array.isArray(s.cleared)||!s.cleared.every(cell)||new Set(s.cleared).size!==s.cleared.length))throw Error('整地紀錄損毀');
  if([s.weapons,s.forgeTicks,s.fame].some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0))||(s.forgeTicks??0)>=RULES.dayTicks)throw Error('鍛造紀錄損毀');
