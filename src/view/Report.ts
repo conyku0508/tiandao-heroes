@@ -1,3 +1,4 @@
+import {geography,regions} from '../systems/duties';
 import type {World,Building} from '../systems/world';
 import {footprint} from '../systems/world';
 import {residentLimit,settled,populationDay,dailyFood,professions} from '../systems/residents';
@@ -38,7 +39,7 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
  panel.append(tabs,body);
  const counts=new Map<string,number>();
 
- let page=0,previous='',part=0;
+ let page=0,previous='',part=0,region=world.site?.region??'山東';
  const nav=document.createElement('div');
  nav.className='report-pages';
  panel.append(nav);
@@ -97,11 +98,13 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
     }).join('')+'<p>在建顯示進度。收入以當前規模與稅率估算，實收依結算日狀態。</p>';
   }else if(page===4){
    const site=world.site!;
-   const intro=world.title==='梁山泊'?'水泊環繞，村寨分立兩岸。西面支流匯入主河，沿道過橋可在南岸拓田。':
-    ['少華山','二龍山','芒碣山'].includes(world.title)?'山麓起伏，北坡林木繁密。沿山路向南，可過溪開墾良田。':'往南有水路相通，沿岸宜設漁場，商舖宜近大道。';
-   content=row('要塞',site.base||'臨時營地')+row('地區',site.region)+row('首領',site.chief.name)+
-    row('好漢',s.heroes.length+' 人')+row('設施上限',world.facilityLimit)+
-    '<p>'+intro+'</p><p>本作地形為原創配置，經濟數值暫定。</p>';
+   const options=Object.keys(regions).map(r=>'<option '+(r===region?'selected':'')+'>'+r+'</option>').join('');
+   const local=region===site.region;
+   content='<select aria-label="地區簡介" id="region">'+options+'</select>'+
+    row(local?world.title+' · 容量':'要塞數',local?world.facilityLimit:Object.keys(regions[region]).length)+
+    '<p>'+geography[region]+(local&&world.title==='梁山泊'?' 梁山泊兩岸可拓田，沿支流宜設漁場。':'')+'</p>'+
+    '<p>要塞與設施上限　'+Object.entries(regions[region]).map(([name,n])=>name+' '+n).join('　')+'</p>'+
+    (local?row('首領',site.chief.name)+row('好漢 ／ 民望',s.heroes.length+' ／ '+(s.fame??0)):'');
   }else{
    // Logs originate in user-controlled save data.
    const list=document.createElement('ol');
@@ -120,6 +123,9 @@ export function report(panel:HTMLElement,world:World,onLocate:(b:Building)=>void
   tabs.append(btn);
  });
  tabs.firstElementChild!.classList.add('active');
+ body.onchange=e=>{
+  if(e.target instanceof HTMLSelectElement){region=e.target.value;render();}
+ };
  body.onclick=e=>{
   const btn=(e.target as Element).closest('button');
   if(!btn)return;

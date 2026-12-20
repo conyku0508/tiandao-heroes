@@ -1,3 +1,5 @@
+import {recommended,suitability} from './systems/duties';
+import {identity} from './data/people';
 import {density} from './view/FortressScene';
 import {chapterMenu} from './view/ChapterMenu';
 import {terrainNames,report,buildingInfo,bonusText} from './view/Report';
@@ -93,7 +95,7 @@ $('zoom-level').onclick=()=>{
  const zoom=scene.zoom;
  scene.zoomAt([.35,.5,.75,1,1.5].find(n=>n>zoom+.01)??.35);
 };
-function close(){clearOrder();panel.hidden=true;mode='';}
+function close(){scene.chosen=null;clearOrder();panel.hidden=true;mode='';}
 function heading(title:string,subtitle:string){panel.dataset.page=mode;panel.hidden=false;panel.classList.remove('placing');panel.scrollTop=0;panel.innerHTML=`<button class="close" aria-label="關閉面板">×</button><h2>${title}</h2><p>${subtitle}</p>`;panel.querySelector('.close')!.addEventListener('click',close);}
 function openBuild(){mode='build';assigning=false;heading(buildKind?definitions[buildKind].name:selectedWorkers.size?'由'+world.people[officers.id].name+'營建':'營建山寨','綠格可選，金框可建，紅框請另選位置。');panel.insertAdjacentHTML('beforeend',`<div id="placement"></div><div class="grid">${(Object.keys(definitions) as BuildingKind[]).filter(k=>!['headquarters','housing'].includes(k)).map(k=>`<button class="card ${buildKind===k?'active':''}" data-kind="${k}">${definitions[k].name}<small>金 ${definitions[k].cost} · 約 ${definitions[k].days} 日</small></button>`).join('')}</div><p class="muted">住民分配至完工的生產設施。施工速度依人數與能力變動。</p>`);
  panel.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(b=>b.onclick=()=>{buildKind=b.dataset.kind as BuildingKind;scene.preview=buildKind;openBuild();panel.classList.add('placing');});renderPlacement();}
@@ -102,8 +104,17 @@ function renderPlacement(){const el=$('placement');if(!el||!buildKind)return;con
  scene.refreshBuildings();clearOrder();openBuilding();toast(msg);};}
 function openHeroes(page=0){mode='heroes';buildKind=null;scene.preview=null;heading(assigning?'選擇施工／工作好漢':'山寨好漢',assigning?'可選多位，再確認派往此設施。':'選取查看資料；勾選多位後可在地圖上指定建築。');
  const count=innerHeight<500?4:innerHeight<618?6:innerHeight<760?8:12;
- const pages=Math.ceil(world.state.heroes.length/count);
- panel.insertAdjacentHTML('beforeend','<div class="worklist">'+world.state.heroes.slice(page*count,(page+1)*count).map(h=>`<div class="row"><canvas width="72" height="72" data-portrait="${h.id}" aria-label="${world.people[h.id].name}"></canvas><label><button data-hero="${h.id}" style="border:0;background:none;padding:0;min-height:24px">${world.people[h.id].name}</button><br><small>${world.people[h.id].profession} · ${h.status}</small></label><input type="checkbox" aria-label="選取${world.people[h.id].name}" data-worker="${h.id}" ${selectedWorkers.has(h.id)?'checked':''}></div>`).join('')+`</div><div class="paging"><button id="prev" aria-label="上一頁" ${page?'':'disabled'}>‹</button><span>${page+1} / ${pages}</span><button id="next" aria-label="下一頁" ${page+1<pages?'':'disabled'}>›</button><button id="assign-workers" class="primary wide">${assigning?'確認派工':'選擇目標建築'}</button></div>`);
+ const target=assigning?world.state.buildings.find(b=>b.id===selectedBuilding):undefined;
+ const list=target?recommended(world,target):world.state.heroes;
+ const pages=Math.ceil(list.length/count);
+ if(target)panel.querySelector('h2')!.textContent=definitions[target.kind].name+' · 推薦優先';
+ const info=(h:typeof list[number])=>{
+  const role=world.people[h.id].profession;
+  if(!target||h.recovery)return role+' · '+h.status;
+  const {fit,label,value}=suitability(world,h,target);
+  return (fit?'★ ':'')+role+' '+label+value+(h.target!==null||h.field?' · 忙':'');
+ };
+ panel.insertAdjacentHTML('beforeend','<div class="worklist">'+list.slice(page*count,(page+1)*count).map(h=>`<div class="row"><canvas width="72" height="72" data-portrait="${h.id}" aria-label="${world.people[h.id].name}"></canvas><label><button data-hero="${h.id}" style="border:0;background:none;padding:0;min-height:24px">${world.people[h.id].name}</button><br><small>${info(h)}</small></label><input type="checkbox" aria-label="選取${world.people[h.id].name}" data-worker="${h.id}" ${h.recovery?"disabled":""} ${selectedWorkers.has(h.id)?'checked':''}></div>`).join('')+`</div><div class="paging"><button id="prev" aria-label="上一頁" ${page?'':'disabled'}>‹</button><span>${page+1} / ${pages}</span><button id="next" aria-label="下一頁" ${page+1<pages?'':'disabled'}>›</button><button id="assign-workers" class="primary wide">${assigning?'確認派工':'選擇目標建築'}</button></div>`);
  $('prev').onclick=()=>openHeroes(page-1);$('next').onclick=()=>openHeroes(page+1);
  drawHeroPortraits(panel,scene);
  panel.querySelectorAll<HTMLInputElement>('[data-worker]').forEach(b=>b.onchange=()=>{b.checked?selectedWorkers.add(Number(b.dataset.worker)):selectedWorkers.delete(Number(b.dataset.worker));});panel.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach(b=>b.onclick=()=>{selectedHero=Number(b.dataset.hero);scene.focusOfficer(selectedHero);openHero();});
@@ -112,20 +123,27 @@ function openHero(){
  const h=world.state.heroes.find(h=>h.id===selectedHero);
  if(!h)return;
  clearOrder();mode='hero';officers.id=h.id;
- const d=world.people[h.id];
+ const d=world.people[h.id];scene.chosen=h.id;
  heading(d.name,d.profession);
  panel.querySelector('p')!.remove();
  panel.querySelector('h2')!.textContent=(d.alias||'好漢')+' · '+d.name;panel.insertAdjacentHTML('beforeend',profile(h,world)+
   '<div class="orders"><button id="hero-assign" class="primary">派工</button><button id="hero-build">營建</button><button id="hero-clear">整地</button><button id="hero-hunt">狩獵</button><button id="hero-rest">休息</button></div>');
+ const info=identity(d.name);
+ const bio=document.createElement('button');bio.id='bio';bio.textContent='列傳';
+ const story=document.createElement('div');story.id='story';story.hidden=true;
+ story.textContent=info.bio+'　'+(info.gear?'裝束：'+info.hat+' · '+info.gear:'');
+ panel.append(bio);panel.querySelector('.profile')!.after(story);
+ bio.onclick=()=>{story.hidden=!story.hidden;bio.textContent=story.hidden?'列傳':'能力';};
  drawHeroPortraits(panel,scene);
  officers.update(world);
  for(const kind of ['hunt','clear'] as const){
   $('hero-'+kind).onclick=()=>{
-   close();field=kind;scene.showForest=true;cancel.hidden=false;
-   cancel.textContent=sounds[kind]+' · 請點亮起的林地　取消 ×';
+   close();scene.chosen=h.id;field=kind;scene.showForest=true;cancel.hidden=false;
+   cancel.textContent=kind==='hunt'?'選林地 · 黃狼／紫熊／橙虎　取消 ×':'整地 · 點選林地　取消 ×';
   };
  }
- $('hero-assign').onclick=()=>selectTarget([h.id]);
+ if(h.recovery)panel.querySelectorAll<HTMLButtonElement>('.orders button').forEach(b=>b.disabled=true);
+ $('hero-assign').onclick=()=>{selectTarget([h.id]);scene.chosen=h.id;};
  $('hero-rest').onclick=()=>{world.rest(h.id);officers.update(world);};
  $('hero-build').onclick=()=>{
   selectedWorkers=new Set([h.id]);scene.selected=null;openBuild();
@@ -170,7 +188,7 @@ function help(tab=0){
  mode='help';heading('開寨指引 · 數值暫定','');
  const topics=[
   ['操作','拖曳移動地圖，雙指或滾輪縮放。點地圖人物或下方頭像查看資料。','選 1×、2×、4× 推進時間，每日分別為 24、12、6 秒。暫停仍可下令。切到背景自動暫停。','存檔只保留在本機瀏覽器。重新開啟後選「讀取存檔」。'],
-  ['派工','選好漢 → 營建 → 耕地 → 點綠格 → 確認建造。點建築可再派多人。','好漢 → 整地或狩獵 → 點亮起的林地。整地可清林，狩獵會射箭、搏獸取糧。','軍營派人鍛造兵器。耕地每 60 日、漁場與商業每 30 日結算。'],
+  ['派工','選好漢 → 營建 → 耕地 → 點綠格 → 確認建造。點建築可再派多人。','好漢 → 整地或狩獵 → 點亮起的林地。整地可清林，獵勝得糧與民望，敗休五日。醫生或醫館縮至兩日，兼具只需一日。','軍營派人鍛造兵器。耕地每 60 日、漁場與商業每 30 日結算。'],
   ['山寨','新局每月 10 日，十二月至二月為雪景。僅模擬單寨，流浪簡化為自行立寨。配角能力暫定，缺值以「—」顯示。','聲音可逐項切換，打開時試聽。暫停只保留音樂和操作聲。','尚無升級、徵兵、完整職業成長、招募、外交、世界地圖與軍事戰鬥。']
  ];
  panel.querySelector('p')!.remove();
@@ -187,7 +205,7 @@ scene.onSelect=(x,y,hero)=>{
   const order=sounds[field];close();
   toast(world.people[selectedHero].name+'已接令'+order+(scene.speed?'':'，請選倍速開始'));return;
  }
- if(buildKind){renderPlacement();panel.scrollTop=0;return;}const b=world.at(x,y);if(assigning&&selectedWorkers.size&&!b){toast('請選擇設施，或取消派工');return;}if(assigning&&selectedWorkers.size&&b){toast(world.assign([...selectedWorkers],b.id)??'好漢已出發');selectedBuilding=b.id;assigning=false;openBuilding();return;}if(hero!==null){selectedHero=hero;scene.focusOfficer(hero);openHero();}else if(b){selectedBuilding=b.id;openBuilding();}else{mode='tile';
+ if(buildKind){renderPlacement();panel.scrollTop=0;return;}scene.chosen=null;const b=world.at(x,y);if(assigning&&selectedWorkers.size&&!b){toast('請選擇設施，或取消派工');return;}if(assigning&&selectedWorkers.size&&b){toast(world.assign([...selectedWorkers],b.id)??'好漢已出發');selectedBuilding=b.id;assigning=false;openBuilding();return;}if(hero!==null){selectedHero=hero;scene.focusOfficer(hero);openHero();}else if(b){selectedBuilding=b.id;openBuilding();}else{mode='tile';
  const t=world.tile(x,y);
  const terrain=terrainNames[t.kind];
  const choices=(Object.keys(definitions) as BuildingKind[]).filter(k=>!['headquarters','housing'].includes(k)&&!world.canBuild(k,x,y));
@@ -234,11 +252,13 @@ $('toolbar').onclick=async e=>{const action=(e.target as HTMLElement).closest<HT
 $('collapse').onclick=()=>document.querySelector('footer')!.classList.toggle('collapsed');$('zoom-in').onclick=()=>scene.zoomAt(scene.zoom*1.2);$('zoom-out').onclick=()=>scene.zoomAt(scene.zoom/1.2);$('center').onclick=()=>scene.center();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setSpeed(0);});
 let lastVisual='';setInterval(()=>{if(scene.marker&&officers){
- officers.update(world);$('zoom-level').textContent=Math.round(scene.zoom*100)+'%';
+ officers.update(world);
+ if(mode==='hero'&&selectedHero!==null)panel.querySelectorAll<HTMLButtonElement>('.orders button').forEach(b=>b.disabled=!!world.state.heroes[selectedHero!].recovery);
+ $('zoom-level').textContent=Math.round(scene.zoom*100)+'%';
  }
  const s=world.state,day=Math.floor(s.tick/RULES.dayTicks);$('resources').innerHTML=`<label>金錢<strong>${s.money.toLocaleString()}</strong></label><label>糧食<strong>${s.food.toLocaleString()}</strong></label><label>人口<strong>${s.population.toLocaleString()}</strong></label><label>民心<strong>${Math.floor(s.satisfaction)}</strong></label>`;const current=world.date;
  $('date').textContent=current?current.year+'年'+current.month+'月'+current.day+'日 · '+world.people[0].name:`第 ${Math.floor(day/RULES.seasonDays)+1} 季　開寨 ${day+1} 日`;const sky=weather(world);
- $('date').textContent+=' · '+sky;
+ $('date').textContent+=' · '+sky+' · 民望 '+(s.fame??0);
  audio.setScene(scene.speed>0,sky);
  const events=$('events');events.replaceChildren();for(const [i,text] of s.log.slice(0,4).entries()){const row=document.createElement('p');if(i===0)row.id='event';const date=document.createElement('span');date.className='event-date';date.textContent=i===0?'最新':'先前';row.append(date,document.createTextNode(text));events.append(row);}if(scene.marker)minimap.draw();const signature=s.buildings.map(b=>`${b.id}:${Math.floor(b.progress*100)}`).join(',');if(signature!==lastVisual&&scene.marker){scene.refreshBuildings();lastVisual=signature;}if(mode==='build'&&buildKind&&scene.selected){
  const {x,y}=scene.selected;
