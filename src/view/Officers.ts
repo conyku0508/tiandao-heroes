@@ -28,7 +28,7 @@ export class Officers {
 
  }
  update(world:World){
-  if(this.current!==world){
+  if(this.current!==world||this.roster.childElementCount!==world.people.length){
    this.id=0;this.last=-1;this.current=world;
   this.roster.innerHTML=world.people.map((d,i)=>`<button data-officer="${i}" aria-label="${d.name}"><canvas width="108" height="108" data-portrait="${i}"></canvas><span>${d.name}</span></button>`).join('');
    drawHeroPortraits(this.roster,this.scene);

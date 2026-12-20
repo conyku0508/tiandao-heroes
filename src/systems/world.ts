@@ -1,3 +1,4 @@
+import {company,type Campaign} from './campaign';
 import {regionalTile,sites} from '../data/maps/basins';
 import {beast,type Beast,suitability} from './duties';
 import {fieldDuration} from './activity';
@@ -11,7 +12,7 @@ import {SIZE,RULES,definitions,type BuildingKind} from '../data/rules';
 export type Tile={x:number;y:number;z:number;kind:'plain'|'forest'|'hill'|'river'|'rock'|'road'};
 export type Building={residents:number;id:number;kind:BuildingKind;x:number;y:number;progress:number;scale:number;level:1|2|3};
 export type Hero={recovery?:{until:number;place:string};field?:{animal?:Beast;kind:keyof typeof fieldDuration;tile:number;progress:number};id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
-export type State={landscape?:string;fame?:number;cleared?:number[];weapons?:number;forgeTicks?:number;version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
+export type State={campaign?:Campaign;landscape?:string;fame?:number;cleared?:number[];weapons?:number;forgeTicks?:number;version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
 export const index=(x:number,y:number)=>y*SIZE+x;
 export function generateMap(version:1|2|3|4|5|6=5,highlands=false):Tile[]{
  if(version===6)return Array.from({length:SIZE*SIZE},(_,i)=>marshTile(i%SIZE,Math.floor(i/SIZE),highlands));
@@ -40,7 +41,7 @@ export class World {
  get facilityLimit(){return sites.find(t=>t.title===this.title)?.limit??limits[this.title]??RULES.facilityLimit;}
  get date(){return this.state.choice?calendar(this.state.choice,this.state.tick):undefined;}
  constructor(state?:State,start:4|5=5,choice=state?.choice,custom?:string){
- this.people=roster(choice);
+ this.people=state?company(state):roster(choice);
  const site=choice?opening(choice):undefined;
  const landscape=state?state.landscape:site?custom||site.base||site.region:undefined;
  const highlands=landscape?/山$|瓦罐寺/.test(landscape):!!site&&['少華山','二龍山','芒碣山'].includes(site.base);
@@ -97,11 +98,12 @@ export class World {
  }return null;
  }
  assign(ids:number[],buildingId:number){const b=this.state.buildings.find(b=>b.id===buildingId);if(!b)return '建築不存在';let assigned=0;
- for(const id of ids){const h=this.state.heroes.find(h=>h.id===id);if(!h||h.recovery)continue;const n=footprint(b.kind),candidates:number[][]=[];for(let j=0;j<n;j++)candidates.push([b.x-1,b.y+j],[b.x+n,b.y+j],[b.x+j,b.y-1],[b.x+j,b.y+n]);let best:number[]|null=null;for(const [x,y]of candidates){const p=this.path(h,x,y);if(p&&(!best||p.length<best.length))best=p;}if(best){delete h.field;h.target=b.id;h.path=best;h.status=best.length?'前往工作':'工作';assigned++;}}
+ for(const id of ids){const h=this.state.heroes.find(h=>h.id===id);if(!h||h.recovery||this.state.campaign?.battle?.id===id)continue;const n=footprint(b.kind),candidates:number[][]=[];for(let j=0;j<n;j++)candidates.push([b.x-1,b.y+j],[b.x+n,b.y+j],[b.x+j,b.y-1],[b.x+j,b.y+n]);let best:number[]|null=null;for(const [x,y]of candidates){const p=this.path(h,x,y);if(p&&(!best||p.length<best.length))best=p;}if(best){delete h.field;h.target=b.id;h.path=best;h.status=best.length?'前往工作':'工作';assigned++;}}
  this.note(`${assigned} 位好漢已接令。`);return assigned?null:'無法到達建築附近';}
  demolish(id:number){const b=this.state.buildings.find(b=>b.id===id);if(!b||b.kind==='headquarters')return '聚義堂不能拆除';const group=this.state.mapVersion===4&&b.kind==='bridge'?BRIDGE_GROUPS.find(g=>b.x>=g.x&&b.x<g.x+g.width&&b.y>=g.y&&b.y<g.y+g.height):null;const removed=new Set(this.state.buildings.filter(item=>item.id===id||(group&&item.kind==='bridge'&&item.x>=group.x&&item.x<group.x+group.width&&item.y>=group.y&&item.y<group.y+group.height)).map(item=>item.id));this.state.buildings=this.state.buildings.filter(item=>!removed.has(item.id));for(const h of this.state.heroes)if(h.target!==null&&removed.has(h.target)){h.target=null;h.path=[];h.status='待命';}relocate(this.state);this.note(b.residents?'設施拆除，住民轉往其他設施，未安置者將逐日外流。':'設施已拆除。');return null;}
- rest(id:number){const h=this.state.heroes.find(h=>h.id===id);if(h&&!h.recovery){delete h.field;h.target=null;h.path=[];h.status='休息';}}
+ rest(id:number){const h=this.state.heroes.find(h=>h.id===id);if(h&&!h.recovery&&this.state.campaign?.battle?.id!==id){delete h.field;h.target=null;h.path=[];h.status='休息';}}
  fieldOrder(id:number,kind:keyof typeof fieldDuration,x:number,y:number){
+  if(this.state.campaign?.battle?.id===id)return '此人正在出征';
   const h=this.state.heroes[id],tile=index(x,y);
   if(h?.recovery)return '療傷中，暫不能接令';
   if(!h||!this.walkable(x,y)||this.tile(x,y).kind!=='forest'||this.at(x,y))return '請選擇可到達的空閒林地';
@@ -178,7 +180,7 @@ export class World {
   return Math.floor(base*b.scale*(market?1.25:1)*(road?1.15:1));
  }
  advance(ticks:number){for(let i=0;i<ticks;i++)this.step();}
- step(){const s=this.state;s.tick++;
+ step(){const s=this.state;if(s.campaign?.battle)return;s.tick++;
  for(const h of s.heroes){
  if(h.recovery){
   const left=h.recovery.until-s.tick;

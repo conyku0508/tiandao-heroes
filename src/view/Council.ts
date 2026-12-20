@@ -1,0 +1,93 @@
+import {goods,order,stock,guests,fee,regions,day,targets,moves,fresh,expired,type Good,type Order} from '../systems/campaign';
+import type {World} from '../systems/world';
+import {definitions} from '../data/rules';
+
+export function council(w:World,guide:()=>void,save:()=>Promise<void>){
+ const dialog=document.createElement('dialog');
+ dialog.id='council';
+ const s=w.state;
+ let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!,region=regions.findIndex(r=>r!==w.site?.region);
+ let good:Good='food',plot=-1;
+ dialog.onclose=()=>dialog.remove();
+ document.body.append(dialog);
+ function draw(message=''){
+  const c=s.campaign??fresh(),battle=c.battle;
+  const tabs=battle?['交鋒','軍備']:['人事','賞賜','內政','交易','軍備','外交','遠征'];
+  dialog.innerHTML='<div class="c-title">聚義堂 · '+w.title+'<button aria-label="關閉指令">×</button></div><div class="c-body"><aside></aside><section></section></div><div class="c-log" role="status"></div>';
+  const pane=dialog.querySelector('section')!,side=dialog.querySelector('aside')!;
+  dialog.querySelector('button')!.onclick=()=>dialog.close();
+  dialog.querySelector('.c-log')!.textContent=message||'金 '+s.money+'　糧 '+s.food+'　民望 '+(s.fame??0)+'　兵 '+c.soldiers+'　士氣 '+c.morale;
+  function button(text:string,click:()=>void,parent:Element=pane){
+   const b=document.createElement('button');b.textContent=text;b.onclick=click;parent.append(b);return b;
+  }
+  function run(text:string,cmd:Order){
+   button(text,()=>{
+    const result=order(w,cmd);
+    if(c.battle)page='交鋒';else if(page==='交鋒')page='遠征';
+    draw(result);
+   });
+  }
+  function line(text:string){
+   const p=document.createElement('p');p.textContent=text;pane.append(p);
+  }
+  function select(label:string,items:string[],i:number,change:(i:number)=>void){
+   const el=document.createElement('select');el.setAttribute('aria-label',label);
+   items.forEach(t=>el.add(new Option(t,t)));el.selectedIndex=i;
+   el.onchange=()=>{change(el.selectedIndex);draw()};pane.append(el);
+  }
+  for(const name of tabs)button(name,()=>{page=name;draw()},side).classList.toggle('primary',name===page);
+  button('說明',()=>{dialog.close();guide()},side);
+  button('手冊',()=>window.open(import.meta.env.BASE_URL+'manual.html','_blank','noopener'),side);
+  button('存檔',async()=>{try{await save();draw('已存檔')}catch{draw('存檔失敗')}},side);
+  const d=w.people[person];
+  const choose=()=>select('選擇好漢',w.people.map((p,i)=>p.name+' · '+p.profession+' · '+s.heroes[i].status),person,i=>person=i);
+  if(page==='人事'){
+   line('流浪好漢 · 點選支付聘金。每日輪替，酒館與民望可降低聘金。');
+   const list=guests(w);if(!list.length)line('一百零八人已聚齊');
+   for(const p of list)run('錄用 '+p.name+' · '+p.profession+'　金 '+fee(w,p),{type:'hire',name:p.name});
+  }else if(page==='賞賜'){
+   choose();line('忠義 '+(d.honour??'—')+'　仁愛 '+(d.kindness??'—')+'　勇氣 '+(d.bravery??'—'));
+   line('與首領最高德性相同可結義。受賞增加攻勢，結義減輕反擊。');
+   run(c.oaths.includes(person)?'已結義':'義結金蘭 '+c.oaths.length+'/10',{type:'oath',id:person});
+   run(c.gifts.includes(person)?'已受賞':'賞賜兵器 ×1',{type:'gift',id:person});
+  }else if(page==='內政'){
+   const plots=s.buildings.filter(b=>['farmland','fishery','market','tavern'].includes(b.kind)&&b.progress===1);
+   const b=plots.find(b=>b.id===plot)??plots[0];
+   if(b){
+    select('擴建設施',plots.map(t=>definitions[t.kind].name+' ('+t.x+','+t.y+') '+t.level+' 級'),plots.indexOf(b),i=>plot=plots[i].id);
+    run(b.level===3?'已達三級':'擴建 · 金 '+b.level*200,{type:'upgrade',id:b.id});
+   }
+   run('施糧 · 糧 100',{type:'alms'});
+   line('民心 '+Math.floor(s.satisfaction)+'　擴建增加規模與產量。稅率可在寨務調整。');
+  }else if(page==='交易'){
+   const keys=Object.keys(goods) as Good[];
+   select('商品',keys.map(k=>goods[k][0]+' · 庫存 '+stock(w,k)),keys.indexOf(good),i=>good=keys[i]);
+   const [,amount,price]=goods[good];
+   line('每批 '+amount+'　暫定固定市價');
+   run('買入 · 金 '+price,{type:'buy',item:good});run('賣出 · 得金 '+Math.floor(price*.7),{type:'sell',item:good});
+  }else if(page==='軍備'){
+   line('兵力 '+c.soldiers+'　士氣 '+c.morale+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
+   if(!battle){
+    run('徵兵 · 金糧各 60',{type:'draft'});run('練兵 · 糧 30',{type:'train'});
+    line('先建軍營，每日可徵一次。練兵需練兵場。');
+   }
+   line('已佔領　'+(c.occupied.join('、')||'尚無'));
+  }else if(page==='外交'){
+   select('往來地區',regions.map((r,i)=>r+' · 友好 '+c.friends[i]+' · 盟期剩 '+Math.max(0,c.treaties[i]-day(w))+' 日'),region,i=>region=i);
+   run('訪問 · 金 80',{type:'visit',region});run('締盟',{type:'ally',region});run('解盟',{type:'cancel',region});
+   line('每次訪問增加 25 友好，達 50 可締盟，90 日內不得攻打。');
+  }else if(page==='遠征'){
+   line(c.won?'已擒高俅，奉詔功成':expired(w)?'已過期限，可繼續經營':(s.fame??0)>=1000?'聖旨已至，可攻東京':'民望達千，1128 年前佔領東京。需金 50、糧 100、兵 20。');
+   choose();select('進軍要塞',targets.map(t=>t+(t===w.title?' · 本寨':c.occupied.includes(t)?' · 已佔':'')),targets.indexOf(place),i=>place=targets[i]);
+   run('佔領',{type:'march',target:place,id:person,raid:false});run('掠奪',{type:'march',target:place,id:person,raid:true});
+  }else if(battle){
+   line(battle.target+'　第 '+battle.round+'/30 回合　敵 '+battle.enemy+'　距 '+battle.range+' 格');
+   line(w.people[battle.id].name+'　體 '+battle.energy+'　兵 '+c.soldiers+'　符 '+c.scrolls+'　近攻方可擒敵');
+   select('戰術',Array.from(moves),0,()=>{});
+   const tactics=pane.querySelector('select')!;
+   tactics.onchange=null;
+   button('執行戰術',()=>{const result=order(w,{type:'fight',move:moves[tactics.selectedIndex]});if(!c.battle)page='遠征';draw(result)});
+  }
+ }
+ draw();dialog.showModal();
+}

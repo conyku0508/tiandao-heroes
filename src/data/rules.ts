@@ -10,7 +10,7 @@ export const definitions={
  tavern:{name:'酒館',cost:240,days:12,terrain:['plain'],description:'酒商適職。每季收入，鄰道路加成。'},
  market:{name:'市場',cost:220,days:12,terrain:['plain'],description:'商人適職。鄰路增收，增加附近耕地產量。'},
  barracks:{name:'軍營',cost:260,days:14,terrain:['plain'],description:'完工後派人打鐵，每人每日鍛造一件兵器。'},
- 'training-ground':{name:'練兵場',cost:200,days:10,terrain:['plain'],description:'第一版僅供建造與規模成長，軍事訓練待後續。'},
+ 'training-ground':{name:'練兵場',cost:200,days:10,terrain:['plain'],description:'完工後可由指令的軍備頁操練士兵，提升士氣。'},
  road:{name:'道路',cost:5,days:1,terrain:['plain','hill','forest'],description:'加快人物通行。'},
  fence:{name:'柵欄',cost:15,days:2,terrain:['plain','hill'],description:'阻擋陸地通行。'},
  bridge:{name:'橋梁',cost:60,days:4,terrain:['river'],description:'跨水通行，人物優先選擇橋梁。'}

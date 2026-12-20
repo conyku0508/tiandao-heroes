@@ -1,6 +1,7 @@
+import {company,validateCampaign} from '../systems/campaign';
 import {sites} from '../data/maps/basins';
 import {fieldDuration} from '../systems/activity';
-import {opening,roster} from '../data/chapters';
+import {opening} from '../data/chapters';
 import {initializeResidents,acceptsResidents,residentLimit,settled} from '../systems/residents';
 import {World,type State} from '../systems/world';
 import {RULES,definitions,SIZE} from '../data/rules';
@@ -14,7 +15,11 @@ export function validateSave(value:unknown):State {
   if(!s.choice||!Number.isInteger(s.choice.period)||!opening(s.choice))throw Error('劇本或首領存檔損毀');
  }else if(s.choice!==undefined)throw Error('舊地圖無法套用劇本');
  if(s.landscape!==undefined&&(!s.choice||(!sites.some(t=>t.title===s.landscape)&&s.landscape!==opening(s.choice)?.region)))throw Error('地形紀錄損毀');
- const people=roster(s.choice);
+ if(s.campaign!==undefined){
+  if(!s.campaign||!Array.isArray(s.heroes))throw Error('軍務存檔損毀');
+  validateCampaign(s);
+ }
+ const people=company(s);
  if(s.mapVersion!==6&&s.mapVersion!==undefined&&s.mapVersion!==1&&s.mapVersion!==2&&s.mapVersion!==3&&s.mapVersion!==4&&s.mapVersion!==5)throw Error('不支援的地圖版本，原存檔已保留');
  if(s.version!==1||s.ruleset!==RULES.version)throw Error('存檔版本不相容，原存檔已保留');
  if(!['tick','seed','money','food','population','satisfaction','tax','nextId'].every(k=>finite(s[k as keyof State]))||!Number.isInteger(s.tick)||!Array.isArray(s.buildings)||!Array.isArray(s.heroes)||s.heroes.length!==people.length||!Array.isArray(s.log)||!s.log.every(x=>typeof x==='string'))throw Error('存檔資料不完整');

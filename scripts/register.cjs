@@ -17,12 +17,12 @@ const {chromium}=require('playwright');
    return catalogue().map(d=>{
     const key=motion.draw(scene,500,faceKey(d.name,d.portrait),'idle',0,false,d.name);
     const pic=document.createElement('canvas');pic.width=120;pic.height=116;
-    pic.getContext('2d').drawImage(scene.textures.get(key).getSourceImage(),-4,0);
-    return {...costume(d.name),...d,img:pic.toDataURL()};
+    pic.getContext('2d').drawImage(scene.textures.get(key).getSourceImage(),-4,0,208,120);
+    return {...costume(d.name),...d,full:key.startsWith('figure-'),img:pic.toDataURL()};
    });
   });
   const html=cards.map((d,i)=>`
-  <article><aside><img src="${d.img}"><small>${d.serial<=118?d.hat+' · '+d.gear:'職業共用款'}</small></aside>
+  <article><aside><img src="${d.img}"><small>${d.full?'整身新繪':d.serial<=118?d.hat+' · '+d.gear:'職業共用款'}</small></aside>
    <div><label>${String(i+1).padStart(3,'0')}　${d.alias}</label>
     <h2>${d.name} <em>${d.profession}</em></h2>
     <p>${d.bio}</p>
@@ -30,10 +30,10 @@ const {chromium}=require('playwright');
    </div></article>`);
   const pages=[];
   for(let i=0;i<html.length;i+=6)pages.push(`<section>
-   <header><div>天導群英錄　／　人物圖鑑　<span>外觀審閱稿　V11</span></div><strong>${String(1+i/6).padStart(2,'0')} / ${Math.ceil(html.length/6)}</strong></header>
+   <header><div>天導群英錄　／　人物圖鑑　<span>外觀審閱稿　V13</span></div><strong>${String(1+i/6).padStart(2,'0')} / ${Math.ceil(html.length/6)}</strong></header>
    <main>${html.slice(i,i+6).join('')}</main>
    <summary>臂力、技能、智力、體力採百分制。數據取自青衫、Poins、Wiki3 及人物截圖。未查得的能力標為暫定，德性缺值從略。<br>
-   001–118 為個別裝束，119–350 為職業樣式與試作分工。圖鑑不代表劇本皆可招募。名冊參照《水滸傳》及維基百科〈水滸傳角色列表〉。</summary>
+   48 人採整身新繪，其他沿用個別裝束或職業樣式。圖鑑不代表劇本皆可招募。名冊參照《水滸傳》及維基百科〈水滸傳角色列表〉。</summary>
   </section>`);
   const doc=await b.newPage();
   await doc.setContent(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><style>

@@ -23,6 +23,7 @@ const assert=require('node:assert/strict');
    await p.setViewportSize({width,height});
    for(const action of ['hero','build','load','heroes','help','sound','overview']){
     await p.tap(action==='hero'?'[data-officer="0"]':'[data-action='+action+']');
+    if(action==='help')await p.locator('#council aside button').filter({hasText:'說明'}).tap();
     await check('#panel');
     if(width===773)await shot('living-'+action);
     if(action==='overview'){
@@ -65,7 +66,7 @@ const assert=require('node:assert/strict');
   await p.tap('[data-speed="1"]');
   await p.waitForFunction(()=>__game.world.state.heroes[0].field?.progress>5);
   await p.tap('[data-speed="0"]');
-  const snap=()=>p.evaluate(()=>__game.scene.textures.get('actor-0').getSourceImage().toDataURL());
+  const snap=()=>p.evaluate(()=>__game.scene.textures.get(__game.scene.heroes[0].texture.key).getSourceImage().toDataURL());
   const a=await snap();await p.waitForTimeout(330);assert.equal(await snap(),a);
   await shot('living-hunt');
   await p.tap('[data-speed="2"]');await p.waitForTimeout(360);assert.notEqual(await snap(),a);

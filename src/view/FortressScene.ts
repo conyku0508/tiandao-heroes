@@ -118,7 +118,7 @@ export class FortressScene extends Phaser.Scene {
  const tip=[{x:-12,y:-13},{x:0,y:-9},{x:12,y:-13},{x:0,y:2}];
  this.arrow.fillPoints(tip,true).strokePoints(tip,true);
  this.arrow.lineStyle(2,0xfff6bc).beginPath().moveTo(-8,-10).lineTo(0,-6).lineTo(8,-10).strokePath();
- this.marker=this.add.graphics().setDepth(1000);this.refreshBuildings();this.refreshParty();
+ this.marker=this.add.graphics().setDepth(-.1);this.refreshBuildings();this.refreshParty();
  this.center();this.scale.on('resize',()=>this.center());this.input.on('pointerdown',(p:Phaser.Input.Pointer)=>{if(p.event?.target!==this.game.canvas)return;this.start={x:p.x,y:p.y};this.moved=false;this.pinch=0;});
  this.input.on('pointermove',(p:Phaser.Input.Pointer)=>{if(p.event?.target!==this.game.canvas)return;const touches=this.input.manager.pointers.filter(q=>q.isDown);if(touches.length>1){const distance=Phaser.Math.Distance.Between(touches[0].x,touches[0].y,touches[1].x,touches[1].y);if(this.pinch)this.zoomAt(this.zoom*distance/this.pinch,(touches[0].x+touches[1].x)/2,(touches[0].y+touches[1].y)/2);this.pinch=distance;this.moved=true;return;}if(p.isDown){if(Math.hypot(p.x-this.start.x,p.y-this.start.y)>7*density)this.moved=true;const c=this.cameras.main;c.scrollX-=(p.x-p.prevPosition.x)/c.zoom;c.scrollY-=(p.y-p.prevPosition.y)/c.zoom;}});
  this.input.on('pointerup',(p:Phaser.Input.Pointer)=>{if(p.event?.target!==this.game.canvas){this.spritePicked=false;return;}if(this.spritePicked){this.spritePicked=false;return;}if(this.moved||this.pinch){this.pinch=0;return;}const v=this.cameras.main.getWorldPoint(p.x,p.y);let best:Tile|undefined;
@@ -362,7 +362,7 @@ export class FortressScene extends Phaser.Scene {
   }
  }
  update(_time:number,delta:number){if(!this.marker)return;this.elapsed+=Math.min(delta,250)*this.speed;while(this.elapsed>=100){this.world.advance(1);this.elapsed-=100;}
- if(this.cast!==this.world)this.refreshParty();
+ if(this.cast!==this.world||this.heroes.length!==this.world.people.length)this.refreshParty();
  if(this.game.context instanceof CanvasRenderingContext2D)this.game.context.imageSmoothingQuality='medium';
  if(this.cleared!==(this.world.state.cleared?.length??0)||(this.marsh&&this.snowy!==this.world.date?.winter)){
   const selected=this.selected;
@@ -393,7 +393,7 @@ export class FortressScene extends Phaser.Scene {
    h.field?.animal??(h.field?beast(this.world,h.field.tile):undefined));
   if(sprite.texture.key!==key)sprite.setTexture(key);
   const scale=boat?1:(this.marsh&&h.id!==0?.45:.52);
-  sprite.setOrigin(boat?.5:32/104,boat?1:52/60).setScale(scale)
+  sprite.setOrigin(boat?.5:32/104,boat?1:52/60).setScale(key.startsWith('figure-')?scale/2:scale)
    .setPosition(p.x,p.y+18+(boat?2*Math.sin(phase*6.28):0))
    .setDepth(this.marsh?h.x+h.y+2.2:850+h.x+h.y);
   // Phaser flips around the texture centre. Mirror only symmetric boats.
@@ -401,7 +401,7 @@ export class FortressScene extends Phaser.Scene {
  }
  const active=this.chosen===null?null:this.heroes[this.chosen];
  this.arrow.setVisible(!!active?.visible);
- if(active)this.arrow.setPosition(active.x,active.y-48-3*Math.sin(this.world.state.tick*.35)).setScale(1/this.zoom);
+ if(active)this.arrow.setPosition(active.x,active.y-55-3*Math.sin(this.world.state.tick*.35)).setScale(1/this.zoom);
  this.gridLayer.draw(this.grid&&!this.preview&&this.zoom>.58);
  this.drawBuildSites();
  this.ghost.setVisible(false);
