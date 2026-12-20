@@ -25,6 +25,7 @@ test('forest jobs reserve one tile, restore mid-hunt, reward exactly once',()=>{
  assert.equal(activity(w,h),'walk');
  arrive(w);
  assert.equal(activity(w,h),'hunt');
+ w.state.seed=(199-(index(t.x,t.y)*17+(w.state.tick+120)*13)%100)%100;
  w.advance(72);
  assert.equal(activity(w,h),'fight');
  const next=new World(validateSave(w.state));
@@ -76,4 +77,38 @@ test('weather follows simulation time, including winter',()=>{
  w.advance(RULES.dayTicks);assert.equal(weather(w),'大風');
  const snow=new World(undefined,5,{period:1,leader:'晁蓋'});
  snow.advance(RULES.dayTicks);assert.equal(weather(snow),'雪');
+});
+
+import {catalogue} from '../src/data/chapters';
+import {identity} from '../src/data/people';
+import {regions,recommended} from '../src/systems/duties';
+test('register, geography, profession and ability rankings',()=>{
+ const all=catalogue();
+ assert.equal(new Set(all.map(d=>d.name)).size,350);
+ assert.ok(all.every(d=>identity(d.name).bio));
+ assert.equal(all.filter(d=>identity(d.name).gear).length,118);
+ assert.equal(Object.keys(regions).length,11);
+ assert.equal(Object.values(regions).flatMap(Object.keys).length,41);
+ const w=camp(),b=w.at(26,30)!;
+ const list=recommended(w,b);
+ assert.equal(w.people[list[0].id].profession,'船夫');
+ assert.equal(w.people[list[0].id].skill,Math.max(...w.people.filter(d=>d.profession==='船夫').map(d=>d.skill)));
+ assert.equal(w.people[recommended(w,{...b,kind:'clinic'})[0].id].profession,'醫生');
+});
+test('a lost hunt locks orders, persists and releases on the correct day',()=>{
+ for(const [doctor,clinic,days] of [[false,false,5],[true,false,2],[false,true,2],[true,true,1]] as const){
+  const w=doctor?camp():new World(undefined,5,{period:1,leader:'晁蓋'});
+  const h=w.state.heroes[0],t=grove(w);
+  if(clinic)Object.assign(w.at(27,27)!,{kind:'clinic',residents:0});
+  h.x=t.x;h.y=t.y;h.stamina=16;
+  assert.equal(w.fieldOrder(0,'hunt',t.x,t.y),null);
+  h.field!.animal='虎';w.state.seed=(100-(index(t.x,t.y)*17+120*13)%100)%100;
+  w.advance(120);
+  assert.equal(h.recovery?.until,120+days*RULES.dayTicks);
+  assert.ok(w.assign([0],1));assert.ok(w.fieldOrder(0,'clear',t.x,t.y));
+  const copy=new World(validateSave(w.state));
+  copy.advance(days*RULES.dayTicks-1);
+  assert.ok(copy.state.heroes[0].recovery);
+  copy.step();assert.equal(copy.state.heroes[0].recovery,undefined);
+ }
 });

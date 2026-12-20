@@ -11,7 +11,7 @@ export const sounds={
 export type Sound=keyof typeof sounds;
 export type Activity=Exclude<Sound,'music'|'ui'|'rain'|'wind'>|'idle';
 const work:Record<BuildingKind,Activity>={
- headquarters:'write',housing:'build',farmland:'farm',fishery:'fish',market:'trade',tavern:'drink',
+ clinic:'write',headquarters:'write',housing:'build',farmland:'farm',fishery:'fish',market:'trade',tavern:'drink',
  barracks:'forge','training-ground':'train',road:'clear',bridge:'build',fence:'build'
 };
 export function activity(world:World,h:Hero):Activity{
