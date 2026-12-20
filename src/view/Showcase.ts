@@ -5,7 +5,7 @@ import {type Move} from '../systems/campaign';
 import {perform,type Pose} from './Performance';
 import {loadFigures,ready} from './FullFigure';
 
-const labels:Record<Pose,string>={...sounds,idle:'待命',duel:'近戰',shoot:'射擊',magic:'妖術',fire:'放火',rock:'落石',heal:'療傷'};
+const labels:Record<Pose,string>={...sounds,clinic:'搗藥',idle:'待命',duel:'近戰',shoot:'射擊',magic:'妖術',fire:'放火',rock:'落石',heal:'療傷'};
 const tactics:Record<Move,Pose>={
  進軍:'walk',試探攻擊:'duel',頑強攻擊:'duel',果斷突擊:'duel',普通射擊:'shoot',連續射擊:'shoot',狙擊:'shoot',
  落石:'rock',放火:'fire',妖術:'magic',道符療傷:'heal',召集士兵:'idle',休息:'idle',撤退:'walk'
@@ -61,7 +61,7 @@ export function gallery(scene:Phaser.Scene,pane:Element,initial:string){
  if(people.selectedIndex<0)people.selectedIndex=0;
  poses.add(new Option('能力與依據','stats'));
  poses.add(new Option('列傳','story'));
- for(const key of ['idle','walk','boat','clear','farm','build','forge','fish','trade','drink','write','train','hunt','fight','duel','shoot','magic','fire','rock','heal'] as Pose[])
+ for(const key of ['idle','walk','boat','clear','farm','build','forge','fish','trade','drink','write','clinic','train','hunt','fight','duel','shoot','magic','fire','rock','heal'] as Pose[])
   poses.add(new Option(labels[key],key));
  poses.value='idle';
  function refresh(){

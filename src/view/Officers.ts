@@ -55,11 +55,16 @@ export class Officers {
   }
   const work=world.state.buildings.find(b=>b.id===h.target);
   for(const node of Array.from(document.querySelectorAll<HTMLElement>('.profile'))){
+   const d=world.people[h.id];
+   node.querySelectorAll<HTMLElement>('.skill').forEach((el,i)=>{
+    const value=[d.strength,d.skill,d.intelligence,Math.floor(h.stamina)][i];
+    el.querySelector('strong')!.textContent=String(value);
+    el.querySelector('u')!.style.width=value+'%';
+   });
    const job=activity(world,h);
    const verb=h.recovery?h.status:job==='idle'||h.path.length?h.status:sounds[job];
    node.parentElement!.querySelector<HTMLElement>('.duty')!.textContent=verb+(work?' · '+definitions[work.kind].name:'')+'　('+h.x+', '+h.y+')';
-   node.querySelector<HTMLElement>('.skill:last-child u')!.style.width=h.stamina+'%';
-   node.querySelector('.skill:last-child strong')!.textContent=String(Math.floor(h.stamina));
+
   }
  }
 }
