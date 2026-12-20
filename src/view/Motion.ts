@@ -1,4 +1,4 @@
-import {outfit,implement,animal,costume} from './Insignia';
+import {headwear,outfit,implement,animal,costume} from './Insignia';
 import type {Beast} from '../systems/duties';
 import type {Activity} from '../systems/activity';
 
@@ -45,12 +45,19 @@ export class Motion {
   }
   // Retain each officer's original head, shoulders and embroidered tunic.
   c.save();c.translate(lean,bob);
+  c.save();c.scale(.96,1.24);outfit(c,d);c.restore();
+  // Keep the chin at the collar while reducing the portrait and its headdress together.
+  c.translate(0,-28);c.scale(.72,.69);c.translate(0,23);
   const w=37*image.width/image.height;
   c.drawImage(image,0,0,image.width,image.height*.55,-w/2,-43,w,20.35);
-  outfit(c,d);c.restore();
+  headwear(c,d);c.restore();
   function arm(side:number,x:number,y:number){
-   const sx=lean+side*6,sy=bob-19,ex=(sx+x)*.5+side*2,ey=(sy+y)*.5+2;
-   line(ink,5.2,sx,sy,ex,ey,x,y);line(coat,4,sx,sy,ex,ey,x,y);
+   const sx=lean+side*6,sy=bob-24,ex=(sx+x)*.5+side*2,ey=(sy+y)*.5+2;
+   line(ink,6,sx,sy,ex,ey,x,y);line(coat,4.6,sx,sy,ex,ey,x,y);
+   // A hanging fold joins the elbow to a narrow embroidered cuff.
+   c.beginPath();c.moveTo(sx,sy);c.lineTo(ex+side*3,ey+3);
+   c.lineTo(x+side*2,y+2);c.lineTo(x,y-2);c.closePath();
+   c.lineWidth=1;c.strokeStyle=ink;c.stroke();c.fillStyle=coat;c.fill();
    line(ink,7.4,sx,sy,ex,ey);line(coat,6.2,sx,sy,ex,ey);
    if(d.role==='武將'||/盔|纓/.test(d.hat)){
     oval(sx,sy,4,2.6,'#494651');line(brass,1,sx-3,sy+1,sx+3,sy+1);
@@ -61,7 +68,7 @@ export class Motion {
    oval(x,y,1.8,1.7,skin);
   }
   let x=10+lean,y=-12+bob;
-  if(walk||idle){x+=s*(walk?8:2);y-=Math.abs(s)*3;if(idle)y+=2;}
+  if(walk||idle){x+=s*(walk?8:2);y-=Math.abs(s)*3;if(idle)y-=1;}
   if(strike||dig||slash){
    x=11+8*hit;y=-25+14*hit;
    const angle=-1.94+hit*(slash?2.28:2.5);
@@ -129,11 +136,11 @@ export class Motion {
    animal(c,kind,s);c.restore();
   }
   arm(1,x,y);
-  arm(-1,bow?frame<6?14-frame*2:12:dig||strike||slash?x-6:-10+lean-s*(walk?8:2),bow?-17:dig||strike||slash?y+3:(idle?-10:-12)+bob-2*Math.abs(s));
+  arm(-1,bow?frame<6?14-frame*2:12:dig||strike||slash?x-6:-10+lean-s*(walk?8:2),bow?-17:dig||strike||slash?y+3:(idle?-13:-12)+bob-2*Math.abs(s));
   if(idle||walk){
    implement(c,d.gear,x,y);
    if(d.gear.startsWith('雙')){
-    c.save();c.scale(-1,1);implement(c,d.gear,10-lean+s*(walk?8:2),(idle?-10:-12)+bob-2*Math.abs(s));c.restore();
+    c.save();c.scale(-1,1);implement(c,d.gear,10-lean+s*(walk?8:2),(idle?-13:-12)+bob-2*Math.abs(s));c.restore();
    }
   }
   c.restore();tex.refresh();this.stamps[id]=stamp;

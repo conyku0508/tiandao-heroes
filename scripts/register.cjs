@@ -26,13 +26,13 @@ const {chromium}=require('playwright');
    <div><label>${String(i+1).padStart(3,'0')}　${d.alias}</label>
     <h2>${d.name} <em>${d.profession}</em></h2>
     <p>${d.bio}</p>
-    <footer>臂 ${d.strength}　技 ${d.skill}　智 ${d.intelligence}　體 ${d.health} <b>${d.provisional?'暫定':'收錄'}</b></footer>
+    <footer>臂 ${d.strength}　技 ${d.skill}　智 ${d.intelligence}　體 ${d.health}<br>${d.honour!=null?'忠義 '+d.honour+'　仁愛 '+d.kindness+'　勇氣 '+d.bravery+'<br>':''}<b>${d.reference??(d.provisional?'四項暫定':'青衫攻略')}</b></footer>
    </div></article>`);
   const pages=[];
-  for(let i=0;i<html.length;i+=10)pages.push(`<section>
-   <header><div>天導群英錄　／　人物圖鑑　<span>外觀審閱稿　V10</span></div><strong>${String(1+i/10).padStart(2,'0')} / 35</strong></header>
-   <main>${html.slice(i,i+10).join('')}</main>
-   <summary>臂力、技能、智力、體力採百分制。收錄值沿用既有首領與朱武資料，其餘為遊戲設計暫定值。<br>
+  for(let i=0;i<html.length;i+=6)pages.push(`<section>
+   <header><div>天導群英錄　／　人物圖鑑　<span>外觀審閱稿　V11</span></div><strong>${String(1+i/6).padStart(2,'0')} / ${Math.ceil(html.length/6)}</strong></header>
+   <main>${html.slice(i,i+6).join('')}</main>
+   <summary>臂力、技能、智力、體力採百分制。數據取自青衫、Poins、Wiki3 及人物截圖。未查得的能力標為暫定，德性缺值從略。<br>
    001–118 為個別裝束，119–350 為職業樣式與試作分工。圖鑑不代表劇本皆可招募。名冊參照《水滸傳》及維基百科〈水滸傳角色列表〉。</summary>
   </section>`);
   const doc=await b.newPage();
@@ -42,11 +42,11 @@ const {chromium}=require('playwright');
    header{background:#183948;color:#fff6df;border-bottom:4px solid #bd8c45;padding:15px 18px;display:flex;justify-content:space-between;font-size:20px;font-weight:bold}
    header span,strong{font:13px sans-serif;color:#e9cd92}
    main{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:17px 0}
-   article{background:#fffdf5;border:1px solid #dbcfb5;border-top:3px solid #af8244;padding:10px 6px;display:flex;align-items:center;height:172px}
+   article{background:#fffdf5;border:1px solid #dbcfb5;border-top:3px solid #af8244;padding:10px 6px;display:flex;align-items:center;height:284px}
    article div{flex:1}aside{width:112px;text-align:center;margin-right:5px}
    img{width:112px;display:block;background:radial-gradient(ellipse,#e8dfc2,transparent 70%)}
    small,label,em{font-size:12px;color:#8b4628}h2{font-size:21px;margin:1px 0}
-   em{font-style:normal;font-weight:normal;color:#425c66}p{margin:3px 0;font-size:13px;height:56px;line-height:18px}
+   em{font-style:normal;font-weight:normal;color:#425c66}p{margin:3px 0;font-size:12px;line-height:17px}
    footer{border-top:1px solid #dccdae;padding-top:7px;font:12px sans-serif;color:#133e49}b{font:10px sans-serif;color:#935333}
    summary{font-size:10px;line-height:18px;border-top:1px solid #ba9456;padding-top:8px}
   </style><body>${pages.join('')}</body></html>`);

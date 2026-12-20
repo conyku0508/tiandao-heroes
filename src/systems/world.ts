@@ -1,3 +1,4 @@
+import {regionalTile,sites} from '../data/maps/basins';
 import {beast,type Beast,suitability} from './duties';
 import {fieldDuration} from './activity';
 import {marshTile,village} from '../data/maps/marsh';
@@ -10,7 +11,7 @@ import {SIZE,RULES,definitions,type BuildingKind} from '../data/rules';
 export type Tile={x:number;y:number;z:number;kind:'plain'|'forest'|'hill'|'river'|'rock'|'road'};
 export type Building={residents:number;id:number;kind:BuildingKind;x:number;y:number;progress:number;scale:number;level:1|2|3};
 export type Hero={recovery?:{until:number;place:string};field?:{animal?:Beast;kind:keyof typeof fieldDuration;tile:number;progress:number};id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
-export type State={fame?:number;cleared?:number[];weapons?:number;forgeTicks?:number;version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
+export type State={landscape?:string;fame?:number;cleared?:number[];weapons?:number;forgeTicks?:number;version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
 export const index=(x:number,y:number)=>y*SIZE+x;
 export function generateMap(version:1|2|3|4|5|6=5,highlands=false):Tile[]{
  if(version===6)return Array.from({length:SIZE*SIZE},(_,i)=>marshTile(i%SIZE,Math.floor(i/SIZE),highlands));
@@ -30,17 +31,23 @@ export const footprint=(kind:BuildingKind)=>['road','fence','bridge','housing'].
 export class World {
  tiles:Tile[]; state:State;
  people:Person[];
- get site(){return this.state.choice?opening(this.state.choice):undefined;}
+ get site(){
+  const o=this.state.choice?opening(this.state.choice):undefined;
+  const custom=sites.find(t=>t.title===this.state.landscape);
+  return o&&custom?{...o,base:custom.title,region:custom.region}:o;
+ }
  get title(){return this.site?.base||this.site?.region||'青嶺寨';}
- get facilityLimit(){return limits[this.title]??RULES.facilityLimit;}
+ get facilityLimit(){return sites.find(t=>t.title===this.title)?.limit??limits[this.title]??RULES.facilityLimit;}
  get date(){return this.state.choice?calendar(this.state.choice,this.state.tick):undefined;}
- constructor(state?:State,start:4|5=5,choice=state?.choice){
+ constructor(state?:State,start:4|5=5,choice=state?.choice,custom?:string){
  this.people=roster(choice);
- const highlands=!!choice&&['少華山','二龍山','芒碣山'].includes(opening(choice)!.base);
+ const site=choice?opening(choice):undefined;
+ const landscape=state?state.landscape:site?custom||site.base||site.region:undefined;
+ const highlands=landscape?/山$|瓦罐寺/.test(landscape):!!site&&['少華山','二龍山','芒碣山'].includes(site.base);
  const version=state?(state.mapVersion??1):choice?6:start;
- this.tiles=generateMap(version,highlands);
+ this.tiles=landscape?Array.from({length:SIZE*SIZE},(_,i)=>regionalTile(landscape,i%SIZE,Math.floor(i/SIZE))):generateMap(version,highlands);
  for(const i of state?.cleared??[])if(this.tiles[i]?.kind==='forest')this.tiles[i].kind='plain';
- this.state=state??{version:1,mapVersion:version,...(choice?{choice}:{}),ruleset:RULES.version,tick:0,seed:108,money:2400,food:1600,population:240,satisfaction:82,tax:15,buildings:[],heroes:this.people.map((d,id)=>({id,x:26+(id%4),y:29+Math.floor(id/4),target:null,path:[],stamina:d.health,status:'待命'})),nextId:1,log:['青嶺寨初立。選一片空地，擴建耕地。']};
+ this.state=state??{version:1,mapVersion:version,...(landscape?{landscape}:{}),...(choice?{choice}:{}),ruleset:RULES.version,tick:0,seed:108,money:2400,food:1600,population:240,satisfaction:82,tax:15,buildings:[],heroes:this.people.map((d,id)=>({id,x:26+(id%4),y:29+Math.floor(id/4),target:null,path:[],stamina:d.health,status:'待命'})),nextId:1,log:['青嶺寨初立。選一片空地，擴建耕地。']};
  if(!state&&choice){
   const s=this.state;
   if(choice.period===2&&choice.leader==='宋江'){s.money=10000;s.food=20000;}

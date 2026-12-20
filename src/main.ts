@@ -1,3 +1,4 @@
+import {sites} from './data/maps/basins';
 import {recommended,suitability} from './systems/duties';
 import {identity} from './data/people';
 import {density} from './view/FortressScene';
@@ -20,7 +21,11 @@ import './landscape.css';
 import {Soundscape} from './services/sound';
 import {sounds,weather,type Sound} from './systems/activity';
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
-const choice=chapterMenu($('welcome'),{period:1,leader:'晁蓋'});
+const locationMenu=document.createElement('select');
+locationMenu.id='location-menu';locationMenu.setAttribute('aria-label','試玩要塞');
+locationMenu.append(new Option('劇本原址',''),...sites.map(t=>new Option(t.region+' · '+t.title,t.title)));
+$('continue').before(locationMenu);
+const choice=chapterMenu($('welcome'),{period:1,leader:'晁蓋'},locationMenu);
 const debugParams=new URLSearchParams(location.search);
 const legacy=import.meta.env.DEV&&(debugParams.has('legacy4')||debugParams.has('legacy5'));
 let world=legacy?new World(undefined,debugParams.has('legacy4')?4:5):new World(undefined,5,{...choice}),selectedBuilding:number|null=null,selectedHero:number|null=null,mode='',buildKind:BuildingKind|null=null,selectedWorkers=new Set<number>(),assigning=false,started=false,busy=false;
@@ -131,7 +136,10 @@ function openHero(){
  const info=identity(d.name);
  const bio=document.createElement('button');bio.id='bio';bio.textContent='列傳';
  const story=document.createElement('div');story.id='story';story.hidden=true;
- story.textContent=info.bio+'　'+(info.gear?'裝束：'+info.hat+' · '+info.gear:'');
+ story.textContent=info.bio;
+ const note=document.createElement('small');
+ note.textContent=(info.serial>0&&info.serial<=108?'梁山第'+info.serial+'席 · ':'')+(d.reference??(d.provisional?'能力暫定':'青衫攻略'));
+ story.append(note);
  panel.append(bio);panel.querySelector('.profile')!.after(story);
  bio.onclick=()=>{story.hidden=!story.hidden;bio.textContent=story.hidden?'列傳':'能力';};
  drawHeroPortraits(panel,scene);
@@ -189,7 +197,7 @@ function help(tab=0){
  const topics=[
   ['操作','拖曳移動地圖，雙指或滾輪縮放。點地圖人物或下方頭像查看資料。','選 1×、2×、4× 推進時間，每日分別為 24、12、6 秒。暫停仍可下令。切到背景自動暫停。','存檔只保留在本機瀏覽器。重新開啟後選「讀取存檔」。'],
   ['派工','選好漢 → 營建 → 耕地 → 點綠格 → 確認建造。點建築可再派多人。','好漢 → 整地或狩獵 → 點亮起的林地。整地可清林，獵勝得糧與民望，敗休五日。醫生或醫館縮至兩日，兼具只需一日。','軍營派人鍛造兵器。耕地每 60 日、漁場與商業每 30 日結算。'],
-  ['山寨','新局每月 10 日，十二月至二月為雪景。僅模擬單寨，流浪簡化為自行立寨。配角能力暫定，缺值以「—」顯示。','聲音可逐項切換，打開時試聽。暫停只保留音樂和操作聲。','尚無升級、徵兵、完整職業成長、招募、外交、世界地圖與軍事戰鬥。']
+  ['山寨','新局每月 10 日，十二月至二月為雪景。僅模擬單寨，流浪簡化為自行立寨。能力優先採攻略資料，缺值以「—」或暫定標註。','聲音可逐項切換，打開時試聽。暫停只保留音樂和操作聲。','尚無升級、徵兵、完整職業成長、招募、外交、世界地圖與軍事戰鬥。']
  ];
  panel.querySelector('p')!.remove();
  panel.insertAdjacentHTML('beforeend','<div class="sound-tabs">'+topics.map(([title],i)=>
@@ -240,8 +248,8 @@ async function load(backup=false){
  finally{start.disabled=resume.disabled=false;busy=false;}
 }
 $('start').onclick=()=>{
- if(!legacy&&(world.state.choice?.period!==choice.period||world.state.choice?.leader!==choice.leader)){
-  world=new World(undefined,5,{...choice});scene.world=world;
+ if(!legacy&&(locationMenu.value||world.state.choice?.period!==choice.period||world.state.choice?.leader!==choice.leader)){
+  world=new World(undefined,5,{...choice},locationMenu.value);scene.world=world;
   scene.refreshTerrain();scene.refreshBuildings();scene.center();
  }
  enter();
