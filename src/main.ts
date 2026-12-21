@@ -208,6 +208,9 @@ function help(tab=0){
 }
 scene.onScenery=name=>{mode='scenery';heading(name,'山寨場景設施');panel.insertAdjacentHTML('beforeend','<p>寨牆會阻擋通行，寨門保留出入口。景觀倉儲院落占用土地；本版不提供產出、升級或拆除，避免將美術景觀誤作已實作的生產設施。</p>');};
 scene.onSelect=(x,y,hero)=>{
+ if(!field&&!buildKind&&!assigning&&world.state.campaign?.roads?.visitors.some(v=>v.x===x&&v.y===y)){
+  close();setSpeed(0);council(world,scene,()=>help(),()=>saveWorld(world));return;
+ }
  if(field&&selectedHero!==null){
   const err=world.fieldOrder(selectedHero,field,x,y);
   if(err){toast(err);return;}
@@ -229,7 +232,7 @@ function enter(){
  $('grid').setAttribute('aria-pressed',String(scene.grid));
  officers.update(world);
  started=true;$('welcome').hidden=true;setSpeed(0);}
-async function load(backup:boolean|'stats'=false){
+async function load(backup:boolean|'stats'|'roads'=false){
  if(busy)return;
  busy=true;
  setSpeed(0);
@@ -250,14 +253,14 @@ async function load(backup:boolean|'stats'=false){
 }
 $('start').onclick=()=>{
  if(!legacy&&(locationMenu.value||world.state.choice?.period!==choice.period||world.state.choice?.leader!==choice.leader)){
-  world=new World(undefined,5,{...choice},locationMenu.value);scene.world=world;
+  world=new World(undefined,5,{...choice},locationMenu.value);if(!debugParams.has("test"))world.state.seed=crypto.getRandomValues(new Uint32Array(1))[0];scene.world=world;
   scene.refreshTerrain();scene.refreshBuildings();scene.center();
  }
  enter();
 };$('continue').onclick=()=>load();
 $('toolbar').onclick=async e=>{const action=(e.target as HTMLElement).closest<HTMLElement>('[data-action]')?.dataset.action;if(!action)return;close();if(action==='build'){scene.selected=null;openBuild();}if(action==='sound')soundPanel();if(action==='heroes'){assigning=false;openHeroes();}if(action==='overview')overview();if(action==='help'){setSpeed(0);if(world.state.choice)council(world,scene,()=>help(),()=>saveWorld(world));else help();}if(action==='save'&&!busy){busy=true;try{await saveWorld(world);toast('已儲存至此瀏覽器（IndexedDB）');}catch{toast('儲存失敗，請確認瀏覽器儲存權限');}finally{busy=false;}}if(action==='load'){mode='load';heading('讀取進度','讀檔會取代目前尚未儲存的進度。');panel.insertAdjacentHTML('beforeend','<button id="confirm-load" class="primary wide">確認讀取</button>');$('confirm-load').onclick=()=>load();
- panel.insertAdjacentHTML('beforeend','<button id="ratings-backup" class="wide">讀取 v14 備份</button><button id="backup" class="wide">從舊制備份重新轉換</button><p>首次讀取或覆蓋舊檔前，自動備份原始進度。重新轉換只替換畫面中的進度，按存檔才寫入。</p>');
- $('ratings-backup').onclick=()=>load('stats');$('backup').onclick=()=>load(true);}};
+ panel.insertAdjacentHTML('beforeend','<button id="roads-backup" class="wide">讀取 v16 備份</button><button id="ratings-backup" class="wide">讀取 v14 備份</button><button id="backup" class="wide">從舊制備份重新轉換</button><p>首次讀取或覆蓋舊檔前，自動備份原始進度。重新轉換只替換畫面中的進度，按存檔才寫入。</p>');
+ $('roads-backup').onclick=()=>load('roads');$('ratings-backup').onclick=()=>load('stats');$('backup').onclick=()=>load(true);}};
 $('collapse').onclick=()=>document.querySelector('footer')!.classList.toggle('collapsed');$('zoom-in').onclick=()=>scene.zoomAt(scene.zoom*1.2);$('zoom-out').onclick=()=>scene.zoomAt(scene.zoom/1.2);$('center').onclick=()=>scene.center();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)setSpeed(0);});
 let lastVisual='';setInterval(()=>{if(scene.marker&&officers){

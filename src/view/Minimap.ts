@@ -10,6 +10,7 @@ export class Minimap {
   for(const t of world.tiles){const x=((t.x-t.y)*32+2048)/4096*w,y=((t.x+t.y)*16-t.z*16+96)/2200*h;c.fillStyle=colors[t.kind];c.fillRect(x-2,y-1,4,2);}
   c.fillStyle='#e4be62';for(const b of world.state.buildings){const x=((b.x-b.y)*32+2048)/4096*w,y=((b.x+b.y)*16-world.tile(b.x,b.y).z*16+96)/2200*h;c.fillRect(x-1,y-1,3,2);}
   c.fillStyle='#f3e9cb';for(const hero of world.state.heroes){c.fillRect(((hero.x-hero.y)*32+2048)/4096*w,((hero.x+hero.y)*16+96)/2200*h,1,1);}
+  for(const v of world.state.campaign?.roads?.visitors??[]){c.fillStyle='#fff22e';c.fillRect(((v.x-v.y)*32+2048)/4096*w-2,((v.x+v.y)*16+96)/2200*h-2,4,4)}
   const camera=this.scene.cameras.main;if(!camera)return;const a=camera.getWorldPoint(0,0),b=camera.getWorldPoint(this.scene.scale.width,this.scene.scale.height);
   c.strokeStyle='#f5ecb7';c.lineWidth=1;c.strokeRect(a.x/4096*w,a.y/2200*h,(b.x-a.x)/4096*w,(b.y-a.y)/2200*h);
  }

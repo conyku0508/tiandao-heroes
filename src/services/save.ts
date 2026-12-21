@@ -1,3 +1,4 @@
+import {checkSociety} from './checkSociety';
 import {convertSolo} from '../systems/units';
 import {validPractice} from '../systems/training';
 import {company,validateCampaign} from '../systems/campaign';
@@ -12,7 +13,7 @@ export function validateSave(value:unknown):State {
  if(!value||typeof value!=='object')throw Error('存檔格式錯誤');const s=structuredClone(value) as State;
  const oldStats=s.ruleset==='prototype-3';
  const solo=oldStats||s.ruleset==='prototype-4';
- if(solo)s.ruleset=RULES.version;
+ if(solo||s.ruleset==='prototype-5')s.ruleset=RULES.version;
  const legacy=s.ruleset==='prototype-1'||s.ruleset==='prototype-2';
  if(legacy&&s.version===1&&s.ruleset==='prototype-2')s.ruleset=RULES.version;
  if(s.version===1&&s.ruleset==='prototype-1'&&finite(s.tick)&&Number.isInteger(s.tick)){s.tick*=24;s.ruleset=RULES.version;}
@@ -57,6 +58,7 @@ export function validateSave(value:unknown):State {
   for(const i of active)if(world.tiles[i].kind!=='forest'||world.at(i%SIZE,Math.floor(i/SIZE)))throw Error('林地位置損毀');
  }
  if(!Number.isSafeInteger(s.population))throw Error('人口資料損毀');
+ checkSociety(s);
  if(legacy)initializeResidents(s);
  if(s.buildings.some(b=>!Number.isInteger(b.residents)||b.residents<0||b.residents>(acceptsResidents(b)?residentLimit:0))||settled(s)>s.population)throw Error('住民資料損毀');
  return s;
@@ -73,6 +75,7 @@ async function access(slot:string,replacement?:State){
    const read=store.get(slot);
    read.onsuccess=()=>{
     const old=read.result;
+    if(slot==='manual'&&old?.ruleset==='prototype-5')store.put(old,'before-roads');
     if(slot==='manual'&&old?.ruleset==='prototype-4')store.put(old,'before-units');
     if(slot==='manual'&&old?.ruleset==='prototype-3')store.put(old,'before-story-stats');
     if(slot==='manual'&&['prototype-1','prototype-2'].includes(old?.ruleset))store.put(old,'before-residents');
@@ -84,8 +87,8 @@ async function access(slot:string,replacement?:State){
  }finally{d.close();}
 }
 export async function saveWorld(world:World){await access('manual',validateSave(world.state));}
-export async function loadWorld(backup:boolean|'stats'=false){
- const result=await access(backup==='stats'?'before-story-stats':backup?'before-residents':'manual');
+export async function loadWorld(backup:boolean|'stats'|'roads'=false){
+ const result=await access(backup==='roads'?'before-roads':backup==='stats'?'before-story-stats':backup?'before-residents':'manual');
  if(!result)throw Error(backup?'此瀏覽器沒有舊制備份':'尚未儲存進度');
  return new World(validateSave(result));
 }

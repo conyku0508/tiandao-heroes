@@ -1,16 +1,22 @@
+import {arms,baseline,type Arm} from '../systems/drills';
+import {missions,loot,trade,level,odds,fort,type Task,type Item} from '../systems/envoys';
+import {sites} from '../data/maps/basins';
+import {roads,appeal,idle} from '../systems/roads';
 import {field,prepare,estimate} from './Army';
 import {distribute,maxParty,type Loadout} from '../systems/units';
 import {gallery} from './Showcase';
-import {goods,order,stock,guests,fee,regions,day,targets,fresh,expired,type Good,type Order} from '../systems/campaign';
+import {goods,order,stock,day,targets,fresh,expired,type Good,type Order} from '../systems/campaign';
 import type {World} from '../systems/world';
 import {definitions} from '../data/rules';
 
 export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promise<void>){
  const dialog=document.createElement('dialog');
  dialog.id='council';
- const s=w.state;
- let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!,region=regions.findIndex(r=>r!==w.site?.region);
+ const s=w.state;s.campaign??=fresh();
+ let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!;
+ let task:Task='親善',item:Item='money',town=place;
  let team:Loadout[]=[];
+ let arm:Arm="步兵";
  let good:Good='food',plot=-1;
  dialog.onclose=()=>dialog.remove();
  document.body.append(dialog);
@@ -20,12 +26,12 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
   dialog.innerHTML='<div class="c-title">聚義堂 · '+w.title+'<button aria-label="關閉指令">×</button></div><div class="c-body"><aside></aside><section></section></div><div class="c-log" role="status"></div>';
   const pane=dialog.querySelector('section')!,side=dialog.querySelector('aside')!;
   dialog.querySelector('button')!.onclick=()=>dialog.close();
-  dialog.querySelector('.c-log')!.textContent=message||'金 '+s.money+'　糧 '+s.food+'　民望 '+(s.fame??0)+'　未配兵 '+c.soldiers+'　士氣 '+c.morale;
+  dialog.querySelector('.c-log')!.textContent=message||'金 '+s.money+'　糧 '+s.food+'　民望 '+(s.fame??0)+'　未配兵 '+c.soldiers;
   function button(text:string,click:()=>void,parent:Element=pane){
    const b=document.createElement('button');b.textContent=text;b.onclick=click;parent.append(b);return b;
   }
   function run(text:string,cmd:Order){
-   button(text,()=>{
+   return button(text,()=>{
     const result=order(w,cmd);
     if(c.battle)page='交鋒';else if(page==='交鋒')page='遠征';
     draw(result);
@@ -47,14 +53,29 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
   const d=w.people[person];
   const choose=()=>select('選擇好漢',w.people.map((p,i)=>p.name+' · '+p.profession+' · '+s.heroes[i].status),person,i=>person=i);
   if(page==='圖鑑'){gallery(scene,pane,d.name)}else if(page==='人事'){
-   line('流浪好漢 · 點選支付聘金。每日輪替，酒館與民望可降低聘金。');
-   const list=guests(w);if(!list.length)line('一百零八人已聚齊');
-   for(const p of list)run('錄用 '+p.name+' · '+p.profession+'　金 '+fee(w,p),{type:'hire',name:p.name});
+   const r=roads(w);
+   if(!r.visitors.length)line('暫無訪客。建好市場或酒館，開啟時間等待旅人抵達。民望越高越容易吸引來客。');
+   else {
+    line('選派說客，會面後才判定。進言為暫估。');
+    choose();
+    for(const v of r.visitors){
+     const place=s.buildings.find(b=>b.id===v.building);
+     const title=v.name+' · '+(place?.kind==='market'?'市場':'酒館')+' ('+v.x+','+v.y+')';
+     if(v.path.length)line(title+' 途中');
+     else if(v.agent!==undefined)line(title+' · '+w.people[v.agent].name+' '+s.heroes[v.agent].status);
+     else run('邀請 '+title+' · '+appeal(w,person,v.name)+'%',{type:'hire',name:v.name,id:person});
+    }
+   }
+   const counts=new Map<string,number>();
+   for(const place of Object.values(r.locations))counts.set(place,(counts.get(place)??0)+1);
+   const detail=document.createElement('details'),title=document.createElement('summary');
+   title.textContent='各地動向 · '+Object.keys(r.locations).length+' 人在外';
+   detail.append(title,[...counts].map(([k,n])=>k+' '+n).join('　'));pane.append(detail);
   }else if(page==='賞賜'){
    choose();line('忠義 '+(d.honour??'—')+'　仁愛 '+(d.kindness??'—')+'　勇氣 '+(d.bravery??'—'));
    line('與首領最高德性相同可結義。受賞增加攻勢，結義減輕反擊。');
    run(c.oaths.includes(person)?'已結義':'義結金蘭 '+c.oaths.length+'/10',{type:'oath',id:person});
-   run(c.gifts.includes(person)?'已受賞':'賞賜兵器 ×1',{type:'gift',id:person});
+   run(c.gifts.includes(person)?'已受賞':(c.treasures?'賞賜寶物 ×1':'賞賜兵器 ×1'),{type:'gift',id:person});
   }else if(page==='內政'){
    const plots=s.buildings.filter(b=>['farmland','fishery','market','tavern'].includes(b.kind)&&b.progress===1);
    const b=plots.find(b=>b.id===plot)??plots[0];
@@ -71,19 +92,56 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    line('每批 '+amount+'　暫定固定市價');
    run('買入 · 金 '+price,{type:'buy',item:good});run('賣出 · 得金 '+Math.floor(price*.7),{type:'sell',item:good});
   }else if(page==='軍備'){
-   line('庫存 · 兵 '+c.soldiers+'　士氣 '+c.morale+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
+   line('庫存 · 兵 '+c.soldiers+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
    if(battle){
     for(const u of battle.units)line(w.people[u.id].name+'　兵 '+u.soldiers+'　武 '+u.weapons+'　馬 '+u.horses+'　船 '+u.ships+'　符 '+u.scrolls);
    }else{
-    run('徵兵 · 金糧各 60',{type:'draft'});run('練兵 · 糧 30',{type:'train'});
+    run('徵兵 · 金糧各 60',{type:'draft'});button('兵額與操練',()=>{page='操練';draw()});
     button('整頓軍備 · '+(c.loadouts?.length??0)+' 隊',()=>{page='整備';draw()});
-    line('軍營每日可徵一次，練兵需練兵場。軍備套用後隨人保留。');
+    line('徵兵補本營庫存。整頓軍備直接配發，兵額與操練設定工作補兵。');
    }
    line('已佔領　'+(c.occupied.join('、')||'尚無'));
+  }else if(page==='操練'){
+   pane.classList.add('drills');
+   const h=s.heroes[person],a=h.corps??baseline(c.morale);
+   const roster=w.people.map((p,i)=>{
+    const soldiers=c.loadouts?.find(u=>u.id===i)?.soldiers??0;
+    return p.name+' · 兵 '+soldiers+' / 目標 '+(s.heroes[i].corps?.ideal??0)+' · '+s.heroes[i].status;
+   });
+   select('整軍好漢',roster,person,i=>person=i);
+   line('士氣 '+a.morale+'　'+arms.map(k=>k+' '+a[k]).join('　'));
+   const input=document.createElement('input');
+   input.type='number';input.min='0';input.max='1000';input.value=String(a.ideal);input.inputMode='numeric';
+   input.setAttribute('aria-label','理想兵數');input.style.cssText='height:44px;width:76px;font:inherit;text-align:center';
+   pane.append(input);
+   button('設定理想兵數',()=>draw(order(w,{type:'ideal',id:person,n:input.valueAsNumber})));
+   button('千人',()=>draw(order(w,{type:'ideal',id:person,n:1000})));
+   select('訓練兵種',[...arms],arms.indexOf(arm),i=>arm=arms[i]);
+   run('操練 · 糧 30',{type:'train',id:person,arm});
+   line('工作滿一日補兵，0 停募。每場同時訓一隊，滿一日士氣 +15、熟練 +10（暫定）。');
+   for(const t of c.drills??[])line(w.people[t.id].name+' · '+t.arm+' · '+s.heroes[t.id].status);
   }else if(page==='外交'){
-   select('往來地區',regions.map((r,i)=>r+' · 友好 '+c.friends[i]+' · 盟期剩 '+Math.max(0,c.treaties[i]-day(w))+' 日'),region,i=>region=i);
-   run('訪問 · 金 80',{type:'visit',region});run('締盟',{type:'ally',region});run('解盟',{type:'cancel',region});
-   line('每次訪問增加 25 友好，達 50 可締盟，90 日內不得攻打。');
+   const towns=sites.filter(t=>t.title!==w.title&&!c.occupied.includes(t.title));
+   if(!towns.length){line('各地皆已歸附');return}
+   if(!towns.some(t=>t.title===town))town=towns[0].title;
+   const f=fort(w,town),tasks=Object.keys(missions) as Task[],items=Object.keys(loot) as Item[];
+   pane.classList.add('envoys');
+   select('對方城寨',towns.map(t=>t.region+' · '+t.title+(s.heroes.some(h=>h.prison===t.title)?' 有俘虜':'')),towns.findIndex(t=>t.title===town),i=>town=towns[i].title);
+   line('友好 '+f.friends+' · 盟期 '+Math.max(0,f.treaty-day(w))+' 日 · '+(f.sleep?'昏睡 '+f.sleep+' 日':'金 '+f.stock.money+' 糧 '+f.stock.food));
+   if(f.mission)line(w.people[f.mission.id].name+' 執行'+f.mission.task+'中');
+   else{
+    select('外交指令',tasks,tasks.indexOf(task),i=>task=tasks[i]);
+    if(task==='索討'||task==='竊盜')select('索取物資',items.map(k=>loot[k]+' × '+f.stock[k]),items.indexOf(item),i=>item=items[i]);
+    const priority=(i:number)=>level(w,i,task)+(idle(s.heroes[i])?10:0);
+    const ids=w.people.map((_,i)=>i).sort((a,b)=>priority(b)-priority(a));
+    if(level(w,person,task)<missions[task]||!idle(s.heroes[person]))person=ids.find(i=>idle(s.heroes[i])&&level(w,i,task)>=missions[task])??person;
+    select('使者',ids.map(i=>w.people[i].name+' · '+trade(task)+' '+level(w,i,task)+' · '+s.heroes[i].status),ids.indexOf(person),i=>person=ids[i]);
+    const cmd={type:'send',task,town,item,id:person} as const;
+    const reason=!idle(s.heroes[person])?'須待命':level(w,person,task)<missions[task]?'需 '+trade(task)+' '+missions[task]+' 級':'';
+    run(reason||'派遣 · 金 80 · 暫估 '+odds(w,cmd)+'%',cmd).disabled=!!reason;
+    line('需 '+trade(task)+' '+missions[task]+' 級 · 一日回報 · 每兩次出使提升一級（暫定）');
+   }
+   line('駐守　'+(f.staff.join('、')||'無')+' · 我方寶物 '+(c.treasures??0));
   }else if(page==='整備'){
    prepare(w,pane,structuredClone(c.loadouts??[]),result=>{
     const msg=order(w,{type:'equip',team:result});
@@ -94,7 +152,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
   }else if(page==='遠征'){
    const armed=(c.loadouts??[]).filter(u=>{
     const h=s.heroes[u.id];
-    return u.soldiers&&h.target===null&&!h.path.length&&!h.field&&!h.recovery&&h.stamina>=10;
+    return u.soldiers&&!h.busy&&h.target===null&&!h.path.length&&!h.field&&!h.recovery&&h.stamina>=10;
    }).slice(0,maxParty);
    const saved=c.loadouts?.find(u=>u.id===person);
    const party=team.length?team:saved?[saved]:distribute(s,[person]);

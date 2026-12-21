@@ -15,7 +15,7 @@ export function estimate(team:Loadout[]){
 }
 export function prepare(w:World,root:HTMLElement,team:Loadout[],done:(result:Loadout[])=>void,home=false){
  const s=w.state;
- const ready=home?s.heroes:s.heroes.filter(h=>!h.path.length&&!h.field&&!h.recovery&&h.target===null&&h.stamina>=10);
+ const ready=home?s.heroes:s.heroes.filter(h=>!h.busy&&!h.path.length&&!h.field&&!h.recovery&&h.target===null&&h.stamina>=10);
  const info=document.createElement('div'),bar=document.createElement('div');
  root.append(bar,info);bar.className='army-tools';
  const rows=document.createElement('div');root.append(rows);
@@ -82,7 +82,7 @@ export function field(w:World,scene:Phaser.Scene,root:HTMLElement,b:Battle,redra
   const u=b.units.find(t=>t.id===Number(pick.value))!;
   card.replaceChildren();
   const detail=document.createElement('div');card.append(detail);
-  detail.textContent='體 '+Math.floor(w.state.heroes[u.id].stamina)+'　武 '+u.weapons+'　馬 '+u.horses+'　船 '+u.ships+'　符 '+u.scrolls+'　散 '+u.reserve;
+  detail.textContent='體 '+Math.floor(w.state.heroes[u.id].stamina)+'　武 '+u.weapons+'　馬 '+u.horses+'　船 '+u.ships+'　符 '+u.scrolls+'　散 '+u.reserve+'　士氣 '+(w.state.heroes[u.id].corps?.morale??w.state.campaign!.morale);
   const commands=document.createElement('div');card.append(commands);commands.className='army-tools';
   const tactic=select(commands,'戰術');
   for(const m of moves){

@@ -62,7 +62,7 @@ export function checkTeam(s:State,team:Loadout[]){
  if(!team.length||new Set(team.map(t=>t.id)).size!==team.length)return '請選不同的好漢';
  for(const u of team){
   const h=s.heroes[u.id];
-  if(!Number.isInteger(u.id)||!h||h.recovery||h.field||h.path.length||h.target!==null||h.stamina<10)
+  if(!Number.isInteger(u.id)||!h||h.busy||h.recovery||h.field||h.path.length||h.target!==null||h.stamina<10)
    return '請選待命且體力至少 10 的好漢';
   if(!validKit(u)||!u.soldiers)return '每隊至少一兵，各項上限一千';
  }
@@ -74,7 +74,7 @@ export function validUnits(s:State,b:Battle){
  return b.units?.length<=maxParty&&Array.isArray(b.units)&&b.units.length>0&&b.units.length<=s.heroes.length&&
   typeof b.confused==='boolean'&&Number.isInteger(b.enemyEnergy)&&b.enemyEnergy>=0&&b.enemyEnergy<=100&&
   b.units.every(u=>u&&validKit(u)&&Number.isInteger(u.id)&&s.heroes[u.id]?.target===null&&
-   !s.heroes[u.id].field&&!s.heroes[u.id].path?.length&&!s.heroes[u.id].recovery&&
+   !s.heroes[u.id].busy&&!s.heroes[u.id].field&&!s.heroes[u.id].path?.length&&!s.heroes[u.id].recovery&&
    Number.isInteger(u.reserve)&&u.reserve>=0&&u.reserve+u.soldiers<=1000&&
    Number.isInteger(u.range)&&u.range>=1&&u.range<=6&&(u.moved===undefined||typeof u.moved==='boolean')&&typeof u.acted==='boolean'&&typeof u.boosted==='boolean')&&
   b.units.some(available)&&new Set(b.units.map(u=>u.id)).size===b.units.length;
