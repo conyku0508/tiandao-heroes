@@ -1,3 +1,4 @@
+import {dispatchRoutes} from './routes';
 import {replenish,drillStep,type Corps} from './drills';
 import {advanceEnvoys} from './envoys';
 import {travel} from './roads';
@@ -104,7 +105,10 @@ export class World {
  }return null;
  }
  assign(ids:number[],buildingId:number){const b=this.state.buildings.find(b=>b.id===buildingId);if(!b)return '建築不存在';let assigned=0;
- for(const id of ids){const h=this.state.heroes.find(h=>h.id===id);if(!h||h.busy||h.recovery||deployed(this.state,id))continue;const n=footprint(b.kind),candidates:number[][]=[];for(let j=0;j<n;j++)candidates.push([b.x-1,b.y+j],[b.x+n,b.y+j],[b.x+j,b.y-1],[b.x+j,b.y+n]);let best:number[]|null=null;for(const [x,y]of candidates){const p=this.path(h,x,y);if(p&&(!best||p.length<best.length))best=p;}if(best){delete h.field;h.target=b.id;h.path=best;h.status=best.length?'前往工作':'工作';assigned++;}}
+ const workers=ids.map(id=>this.state.heroes[id]).filter(h=>h&&!h.busy&&!h.recovery&&!deployed(this.state,h.id));
+ const n=footprint(b.kind),candidates:number[][]=[];for(let j=0;j<n;j++)candidates.push([b.x-1,b.y+j],[b.x+n,b.y+j],[b.x+j,b.y-1],[b.x+j,b.y+n]);
+ const route=dispatchRoutes(this,workers,candidates);
+ for(const h of workers){const best=route(h);if(best){delete h.field;h.target=b.id;h.path=best;h.status=best.length?'前往工作':'工作';assigned++;}}
  this.note(`${assigned} 位好漢已接令。`);return assigned?null:'無法到達建築附近';}
  demolish(id:number){const b=this.state.buildings.find(b=>b.id===id);if(!b||b.kind==='headquarters')return '聚義堂不能拆除';const group=this.state.mapVersion===4&&b.kind==='bridge'?BRIDGE_GROUPS.find(g=>b.x>=g.x&&b.x<g.x+g.width&&b.y>=g.y&&b.y<g.y+g.height):null;const removed=new Set(this.state.buildings.filter(item=>item.id===id||(group&&item.kind==='bridge'&&item.x>=group.x&&item.x<group.x+group.width&&item.y>=group.y&&item.y<group.y+group.height)).map(item=>item.id));this.state.buildings=this.state.buildings.filter(item=>!removed.has(item.id));for(const h of this.state.heroes)if(h.target!==null&&removed.has(h.target)){h.target=null;h.path=[];h.status='待命';}relocate(this.state);this.note(b.residents?'設施拆除，住民轉往其他設施，未安置者將逐日外流。':'設施已拆除。');return null;}
  rest(id:number){const h=this.state.heroes.find(h=>h.id===id);if(h&&!h.busy&&!h.recovery&&!deployed(this.state,id)){delete h.field;h.target=null;h.path=[];h.status='休息';}}
