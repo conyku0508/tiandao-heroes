@@ -23,7 +23,7 @@ export function prepare(w:World,root:HTMLElement,team:Loadout[],done:(result:Loa
   info.style.color=invalid?'#a12c1d':'';
   ok.disabled=invalid||!team.length;
  };
- const size=innerHeight<=310?1:innerHeight<390?2:3;
+ const size=innerHeight<350?1:innerHeight<420?2:3;
  let start=0;
  const add=select(bar,'加入部隊');
  const prev=button(bar,'‹',()=>{start-=size;draw()});

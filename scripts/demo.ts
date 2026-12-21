@@ -30,10 +30,12 @@ function reset(){
    team=result;root.replaceChildren();launch.hidden=false;
    root.append(mode);
    const change=document.createElement('button');change.textContent='修改編制';change.onclick=edit;root.append(change);
+   const summary=document.createElement('select');summary.setAttribute('aria-label','各隊軍備');
    for(const t of team){
-    const p=document.createElement('p');
-    p.textContent=w.people[t.id].name+'　兵 '+t.soldiers+'　武 '+t.weapons+'　馬 '+t.horses+'　船 '+t.ships+'　符 '+t.scrolls;root.append(p);
+    const p=document.createElement('option');
+    p.textContent=w.people[t.id].name+'　兵 '+t.soldiers+'　武 '+t.weapons+'　馬 '+t.horses+'　船 '+t.ships+'　符 '+t.scrolls;summary.append(p);
    }
+   root.append(summary);
    log.textContent='選擇移動規則，再按出陣。演練不影響存檔。';
   });
  }
