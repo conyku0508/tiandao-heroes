@@ -1,3 +1,4 @@
+import {arms,baseline,type Arm} from '../systems/drills';
 import {send,missions,loot,trade,level,odds,fort,locals,type Task,type Item} from '../systems/envoys';
 import {sites} from '../data/maps/basins';
 import {roads,appeal} from '../systems/roads';
@@ -15,6 +16,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
  let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!,region=regions.findIndex(r=>r!==w.site?.region);
  let task:Task='親善',item:Item='money',town=place;
  let team:Loadout[]=[];
+ let arm:Arm="步兵";
  let good:Good='food',plot=-1;
  dialog.onclose=()=>dialog.remove();
  document.body.append(dialog);
@@ -24,7 +26,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
   dialog.innerHTML='<div class="c-title">聚義堂 · '+w.title+'<button aria-label="關閉指令">×</button></div><div class="c-body"><aside></aside><section></section></div><div class="c-log" role="status"></div>';
   const pane=dialog.querySelector('section')!,side=dialog.querySelector('aside')!;
   dialog.querySelector('button')!.onclick=()=>dialog.close();
-  dialog.querySelector('.c-log')!.textContent=message||'金 '+s.money+'　糧 '+s.food+'　民望 '+(s.fame??0)+'　未配兵 '+c.soldiers+'　士氣 '+c.morale;
+  dialog.querySelector('.c-log')!.textContent=message||'金 '+s.money+'　糧 '+s.food+'　民望 '+(s.fame??0)+'　未配兵 '+c.soldiers;
   function button(text:string,click:()=>void,parent:Element=pane){
    const b=document.createElement('button');b.textContent=text;b.onclick=click;parent.append(b);return b;
   }
@@ -89,15 +91,33 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    line('每批 '+amount+'　暫定固定市價');
    run('買入 · 金 '+price,{type:'buy',item:good});run('賣出 · 得金 '+Math.floor(price*.7),{type:'sell',item:good});
   }else if(page==='軍備'){
-   line('庫存 · 兵 '+c.soldiers+'　士氣 '+c.morale+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
+   line('庫存 · 兵 '+c.soldiers+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
    if(battle){
     for(const u of battle.units)line(w.people[u.id].name+'　兵 '+u.soldiers+'　武 '+u.weapons+'　馬 '+u.horses+'　船 '+u.ships+'　符 '+u.scrolls);
    }else{
-    run('徵兵 · 金糧各 60',{type:'draft'});run('練兵 · 糧 30',{type:'train'});
+    run('徵兵 · 金糧各 60',{type:'draft'});button('兵額與操練',()=>{page='操練';draw()});
     button('整頓軍備 · '+(c.loadouts?.length??0)+' 隊',()=>{page='整備';draw()});
-    line('軍營每日可徵一次，練兵需練兵場。軍備套用後隨人保留。');
+    line('徵兵補本營庫存。整頓軍備直接配發，兵額與操練設定工作補兵。');
    }
    line('已佔領　'+(c.occupied.join('、')||'尚無'));
+  }else if(page==='操練'){
+   const h=s.heroes[person],a=h.corps??baseline(c.morale);
+   const roster=w.people.map((p,i)=>{
+    const soldiers=c.loadouts?.find(u=>u.id===i)?.soldiers??0;
+    return p.name+' · 兵 '+soldiers+' / 目標 '+(s.heroes[i].corps?.ideal??0)+' · '+s.heroes[i].status;
+   });
+   select('整軍好漢',roster,person,i=>person=i);
+   line('士氣 '+a.morale+'　'+arms.map(k=>k+' '+a[k]).join('　'));
+   const input=document.createElement('input');
+   input.type='number';input.min='0';input.max='1000';input.value=String(a.ideal);input.inputMode='numeric';
+   input.setAttribute('aria-label','理想兵數');input.style.cssText='height:44px;width:76px;font:inherit;text-align:center';
+   pane.append(input);
+   button('設定理想兵數',()=>draw(order(w,{type:'ideal',id:person,n:input.valueAsNumber})));
+   button('千人',()=>draw(order(w,{type:'ideal',id:person,n:1000})));
+   select('訓練兵種',[...arms],arms.indexOf(arm),i=>arm=arms[i]);
+   run('操練 · 糧 30',{type:'train',id:person,arm});
+   line('工作滿一日補兵，0 停募。每場同時訓一隊，滿一日士氣 +15、熟練 +10（暫定）。');
+   for(const t of c.drills??[])line(w.people[t.id].name+' · '+t.arm+' · '+s.heroes[t.id].status);
   }else if(page==='外交'){
    const towns=sites.filter(t=>t.title!==w.title&&!c.occupied.includes(t.title));
    if(!towns.length){line('各地皆已歸附');return}

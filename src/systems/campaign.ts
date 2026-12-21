@@ -1,3 +1,4 @@
+import {corps,train,type Arm,type Drill} from './drills';
 import {send,release,capture,type Fort,type Mission} from './envoys';
 import {invite,type Roads,register} from './roads';
 import {available,checkTeam,distribute,quote,issue,personal,validHome,shortage,validUnits,type Battle,type Unit,type Loadout} from './units';
@@ -14,7 +15,7 @@ export const targets=[...sites.map(t=>t.title),'東京'];
 export const moves=['進軍','試探攻擊','頑強攻擊','果斷突擊','圍攻','單挑','普通射擊','連續射擊','狙擊','落石','放火','妖術','道符療傷','召集士兵','使敵混亂','休息','撤退'] as const;
 export type Move=typeof moves[number];
 export type Campaign={
- forts?:Record<string,Fort>;roads?:Roads;loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
+ drills?:Drill[];forts?:Record<string,Fort>;roads?:Roads;loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
  friends:number[];treaties:number[];occupied:string[];battle?:Battle;won:boolean;lastCall:number;
 };
 export function fresh():Campaign{
@@ -55,7 +56,7 @@ function trait(p:Person){
 }
 export type Order=
  |{type:'buy'|'sell';item:Good}|{type:'hire';name:string;id:number}|{type:'gift'|'oath'|'upgrade';id:number}
- |{type:'train'|'draft'|'alms'}|Mission
+ |{type:'train';id:number;arm:Arm}|{type:'ideal';id:number;n:number}|{type:'draft'|'alms'}|Mission
  |{type:'equip';team:Loadout[]}|{type:'march';team?:Loadout[];target:string;id:number;raid:boolean}|{type:'fight';id?:number;move:Move};
 
 export function order(w:World,o:Order):string{
@@ -109,10 +110,11 @@ export function order(w:World,o:Order):string{
   const n=Math.min(100,Math.ceil(s.population/5));
   c.lastCall=day(w);c.soldiers+=n;s.food-=60;s.money-=60;return done('徵兵 '+n+' 人');
  }
- case 'train':
-  if(!has('training-ground')||(!c.soldiers&&!c.loadouts?.some(u=>u.soldiers)))return '需有練兵場與士兵';
-  if(s.food<30||c.morale>=100)return '需糧 30 且士氣未滿';
-  s.food-=30;c.morale=Math.min(100,c.morale+15);return done('操練完成，士氣 '+c.morale);
+ case 'train':return train(w,o.id,o.arm);
+ case 'ideal':
+  if(!s.heroes[o.id]||!Number.isInteger(o.n)||o.n<0||o.n>1000)return '理想兵數須為 0 至 1000';
+  corps(w,o.id).ideal=o.n;
+  return done(w.people[o.id].name+' 理想兵數 '+o.n);
  case 'send':return send(w,o);
  case 'march':{
   if(c.won||expired(w))return c.won?'已擒高俅':'已過 1128 年期限';
@@ -130,7 +132,8 @@ export function order(w:World,o:Order):string{
   s.food-=food;s.money-=money;
   issue(s,team,false);
   const units=team.map(t=>{
-   const reserve=Math.floor(Math.max(0,t.soldiers-t.ships)/(w.people[t.id].profession==='船夫'?24:12));
+   const a=s.heroes[t.id].corps;
+   const reserve=Math.floor(Math.max(0,t.soldiers-t.ships)*(1-(a?.水兵??0)/100)/(w.people[t.id].profession==='船夫'?24:12));
    return {...t,reserve,soldiers:t.soldiers-reserve,range:t.horses>=t.soldiers?1:3,acted:false,boosted:false};
   });
   c.battle={target:o.target,raid:o.raid,enemy:o.target==='東京'?240:45+targets.indexOf(o.target)*2,
@@ -180,7 +183,7 @@ function fight(w:World,c:Campaign,m:Move,id?:number){
  h.stamina-=costs[m];u.scrolls-=price;u.acted=true;
  let message=p.name+' · '+m;
  if(m==='進軍'){
-  u.range=Math.max(1,u.range-(u.horses>=u.soldiers?2:1));
+  u.range=Math.max(1,u.range-(u.horses>=u.soldiers||(h.corps?.步兵??0)>=50?2:1));
   u.moved=true;u.acted=false;message+='，仍可下令'
  }
  else if(m==='休息'){
@@ -200,8 +203,9 @@ function fight(w:World,c:Campaign,m:Move,id?:number){
   const rate={試探攻擊:.14,頑強攻擊:.26,果斷突擊:.55,圍攻:.65,單挑:.15,普通射擊:.13,
    連續射擊:.08,落石:.18,放火:.12,妖術:.6,使敵混亂:.22}[m];
   const hits=m==='連續射擊'?Math.min(4,1+Math.floor(p.skill/25)):1;
-  const attack=power+(c.gifts.includes(u.id)?12:0)+Math.min(u.soldiers,u.weapons)*.25;
-  const damage=Math.max(1,Math.floor(attack*rate*(.6+c.morale/100)*(b.confused?2:1)*hits));
+  const proficiency=h.corps?.[u.horses>=u.soldiers?'騎兵':'步兵']??0;
+  const attack=power+proficiency/5+(c.gifts.includes(u.id)?12:0)+Math.min(u.soldiers,u.weapons)*.25;
+  const damage=Math.max(1,Math.floor(attack*rate*(.6+(h.corps?.morale??c.morale)/100)*(b.confused?2:1)*hits));
   const old=b.enemy;
   b.enemy=Math.max(melee?0:1,b.enemy-damage);
   if(m==='使敵混亂')b.confused=true;

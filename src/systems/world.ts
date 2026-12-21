@@ -1,3 +1,4 @@
+import {replenish,drillStep,type Corps} from './drills';
 import {advanceEnvoys} from './envoys';
 import {travel} from './roads';
 import {fresh} from './campaign';
@@ -16,7 +17,7 @@ import {qinglingTile,qinglingNaturalTile} from '../data/maps/qingling';
 import {SIZE,RULES,definitions,type BuildingKind} from '../data/rules';
 export type Tile={x:number;y:number;z:number;kind:'plain'|'forest'|'hill'|'river'|'rock'|'road'};
 export type Building={residents:number;id:number;kind:BuildingKind;x:number;y:number;progress:number;scale:number;level:1|2|3};
-export type Hero={busy?:string;prison?:string;missions?:number;practice?:Practice;recovery?:{until:number;place:string};field?:{animal?:Beast;kind:keyof typeof fieldDuration;tile:number;progress:number};id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
+export type Hero={corps?:Corps;busy?:string;prison?:string;missions?:number;practice?:Practice;recovery?:{until:number;place:string};field?:{animal?:Beast;kind:keyof typeof fieldDuration;tile:number;progress:number};id:number;x:number;y:number;target:number|null;path:number[];stamina:number;status:string};
 export type State={campaign?:Campaign;landscape?:string;fame?:number;cleared?:number[];weapons?:number;forgeTicks?:number;version:1;choice?:Choice;mapVersion?:1|2|3|4|5|6;ruleset:string;tick:number;seed:number;money:number;food:number;population:number;satisfaction:number;tax:number;buildings:Building[];heroes:Hero[];nextId:number;log:string[]};
 export const index=(x:number,y:number)=>y*SIZE+x;
 export function generateMap(version:1|2|3|4|5|6=5,highlands=false):Tile[]{
@@ -187,7 +188,7 @@ export class World {
  }
  advance(ticks:number){for(let i=0;i<ticks;i++)this.step();}
  step(){const s=this.state;if(s.campaign?.battle)return;s.tick++;
- if(s.choice){s.campaign??=fresh();travel(this);advanceEnvoys(this)}
+ if(s.choice){s.campaign??=fresh();travel(this);advanceEnvoys(this);drillStep(this)}
  for(const h of s.heroes){
  if(h.busy&&!h.path.length)continue;
  if(h.recovery){
@@ -206,6 +207,7 @@ export class World {
  const b=s.buildings.find(b=>b.id===h.target);if(!b){h.status='待命';h.stamina=Math.min(this.people[h.id].health,h.stamina+.04);continue;}
  if(h.stamina<10){h.status='休息';h.stamina+=.4;continue;}h.status='工作';h.stamina=Math.max(0,h.stamina-.015);const def=this.people[h.id],{fit,stat,role,value}=suitability(this,h,b);
  if(s.choice){
+  replenish(this,h);
   if(practice(def,h,stat))this.note(def.name+' '+({strength:'臂力',skill:'技能',intelligence:'智力'}[stat])+'修習至 '+def[stat]);
   if(b.progress===1&&role===def.profession&&practice(def,h,'rank'))
    this.note(def.name+' '+def.profession+' 升至 '+def.rank+' 級');
