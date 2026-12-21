@@ -4,10 +4,6 @@ import {distribute,type Loadout} from '../src/systems/units';
 import {prepare,field} from '../src/view/Army';
 const root=document.querySelector('section')!,log=document.querySelector('.c-log')!;
 const launch=document.querySelector<HTMLButtonElement>('#launch')!;
-const mode=document.createElement('select');
-mode.setAttribute('aria-label','移動規則');
-mode.add(new Option('移動後仍可攻擊','yes'));
-mode.add(new Option('移動即結束行動','no'));
 const pics=new Map<string,HTMLImageElement>();
 const scene={textures:{exists:(k:string)=>pics.has(k),get:(k:string)=>({getSourceImage:()=>pics.get(k)})}} as unknown as Phaser.Scene;
 function reset(){
@@ -28,7 +24,6 @@ function reset(){
   log.textContent='試作 · 增減隊伍後可均分或手填，按完成查看編制。';
   prepare(w,root,team,result=>{
    team=result;root.replaceChildren();launch.hidden=false;
-   root.append(mode);
    const change=document.createElement('button');change.textContent='修改編制';change.onclick=edit;root.append(change);
    const summary=document.createElement('select');summary.setAttribute('aria-label','各隊軍備');
    for(const t of team){
@@ -36,11 +31,11 @@ function reset(){
     p.textContent=w.people[t.id].name+'　兵 '+t.soldiers+'　武 '+t.weapons+'　馬 '+t.horses+'　船 '+t.ships+'　符 '+t.scrolls;summary.append(p);
    }
    root.append(summary);
-   log.textContent='選擇移動規則，再按出陣。演練不影響存檔。';
+   log.textContent='移動後可攻擊或休息。演練不影響存檔。';
   });
  }
  launch.onclick=()=>{
-  const msg=order(w,{type:'march',target:'燕京',followUp:mode.value==='yes',id:team[0].id,team,raid:false});
+  const msg=order(w,{type:'march',target:'燕京',id:team[0].id,team,raid:false});
   if(s.campaign.battle){launch.hidden=true;render(msg)}else log.textContent=msg;
  };
  edit();

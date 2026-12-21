@@ -1,4 +1,4 @@
-import {available,checkTeam,distribute,transfer,validUnits,type Battle,type Unit,type Loadout} from './units';
+import {available,checkTeam,distribute,quote,issue,personal,validHome,shortage,validUnits,type Battle,type Unit,type Loadout} from './units';
 import type {World,State} from './world';
 import {RULES,type BuildingKind} from '../data/rules';
 import {catalogue,roster,calendar,type Person} from '../data/chapters';
@@ -12,7 +12,7 @@ export const targets=[...sites.map(t=>t.title),'東京'];
 export const moves=['進軍','試探攻擊','頑強攻擊','果斷突擊','圍攻','單挑','普通射擊','連續射擊','狙擊','落石','放火','妖術','道符療傷','召集士兵','使敵混亂','休息','撤退'] as const;
 export type Move=typeof moves[number];
 export type Campaign={
- recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
+ loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
  friends:number[];treaties:number[];occupied:string[];battle?:Battle;won:boolean;lastCall:number;
 };
 export function fresh():Campaign{
@@ -40,7 +40,7 @@ export function validateCampaign(s:State){
  !num(c.morale,100)||![c.soldiers,c.horses,c.ships,c.scrolls,c.lastCall+1].every(n=>num(n))||
  typeof c.won!=='boolean'||![c.friends,c.treaties].every(a=>Array.isArray(a)&&a.length===regions.length&&a.every(n=>num(n)))||
  b&&(!targets.includes(b.target)||!validUnits(s,b)||typeof b.raid!=='boolean'||!num(b.round,30)||!b.round||
- !num(b.enemy)||!b.enemy))throw Error('軍務存檔損毀');
+ !num(b.enemy)||!b.enemy)||c.loadouts!==undefined&&!validHome(s,c.loadouts))throw Error('軍務存檔損毀');
 }
 export const day=(w:World)=>Math.floor(w.state.tick/RULES.dayTicks);
 export const expired=(w:World)=>!!w.state.choice&&calendar(w.state.choice,w.state.tick).year>=1128;
@@ -63,7 +63,7 @@ export function fee(w:World,d:Person){
 export type Order=
  |{type:'buy'|'sell';item:Good}|{type:'hire';name:string}|{type:'gift'|'oath'|'upgrade';id:number}
  |{type:'train'|'draft'|'alms'}|{type:'visit'|'ally'|'cancel';region:number}
- |{type:'march';followUp?:boolean;team?:Loadout[];target:string;id:number;raid:boolean}|{type:'fight';id?:number;move:Move};
+ |{type:'equip';team:Loadout[]}|{type:'march';team?:Loadout[];target:string;id:number;raid:boolean}|{type:'fight';id?:number;move:Move};
 
 export function order(w:World,o:Order):string{
  const s=w.state;if(!s.choice)return '請先建立劇本新局';
@@ -72,6 +72,13 @@ export function order(w:World,o:Order):string{
  const done=(text:string)=>{w.note(text);return text};
  if(c.battle&&o.type!=='fight')return '請先結束遠征';
  switch(o.type){
+ case 'equip':{
+  if(!validHome(s,o.team))return '請選不同好漢，軍備各項 0 至 1000';
+  const error=shortage(s,o.team,true);
+  if(error)return error;
+  issue(s,o.team,true);
+  return done('整頓軍備完成，共 '+o.team.length+' 隊');
+ }
  case 'buy':case 'sell':{
   const [name,count,price]=goods[o.item],buy=o.type==='buy',cost=buy?price:-Math.floor(price*.7);
   if(buy&&s.money<cost)return '金錢不足';
@@ -119,7 +126,7 @@ export function order(w:World,o:Order):string{
   c.lastCall=day(w);c.soldiers+=n;s.food-=60;s.money-=60;return done('徵兵 '+n+' 人');
  }
  case 'train':
-  if(!has('training-ground')||!c.soldiers)return '需有練兵場與士兵';
+  if(!has('training-ground')||(!c.soldiers&&!c.loadouts?.some(u=>u.soldiers)))return '需有練兵場與士兵';
   if(s.food<30||c.morale>=100)return '需糧 30 且士氣未滿';
   s.food-=30;c.morale=Math.min(100,c.morale+15);return done('操練完成，士氣 '+c.morale);
  case 'visit':case 'ally':case 'cancel':{
@@ -138,17 +145,19 @@ export function order(w:World,o:Order):string{
   if(!targets.includes(o.target)||w.title===o.target||c.occupied.includes(o.target))return '請選未佔領的要塞';
   if(c.treaties[regionOf(o.target)]>day(w))return '盟期內不可攻擊';
   if(o.target==='東京'&&((s.fame??0)<1000||o.raid))return '需民望千點取得聖旨，再選佔領';
-  const team=o.team??distribute(s,[o.id]);
+  const saved=c.loadouts?.find(t=>t.id===o.id);
+  const team=o.team??(saved?[saved]:distribute(s,[o.id]));
   const error=checkTeam(s,team);
   if(error)return error;
-  if(s.food<100||s.money<50)return '需糧 100、金 50';
-  s.food-=100;s.money-=50;
-  transfer(s,team,-1);
+  const {food,money}=quote(team);
+  if(s.food<food||s.money<money)return '需糧 '+food+'、金 '+money;
+  s.food-=food;s.money-=money;
+  issue(s,team,false);
   const units=team.map(t=>{
    const reserve=Math.floor(Math.max(0,t.soldiers-t.ships)/(w.people[t.id].profession==='船夫'?24:12));
    return {...t,reserve,soldiers:t.soldiers-reserve,range:t.horses>=t.soldiers?1:3,acted:false,boosted:false};
   });
-  c.battle={followUp:!!o.followUp,target:o.target,raid:o.raid,enemy:o.target==='東京'?240:45+targets.indexOf(o.target)*2,
+  c.battle={target:o.target,raid:o.raid,enemy:o.target==='東京'?240:45+targets.indexOf(o.target)*2,
    units,round:1,enemyEnergy:100,confused:false};
   return done('進軍'+o.target+'，渡河折兵 '+units.reduce((n,u)=>n+u.reserve,0));
  }
@@ -156,6 +165,7 @@ export function order(w:World,o:Order):string{
  }
 }
 
+export const restGain=(energy:number,u:Unit)=>energy<1?1:u.moved?2:5;
 export const costs:Record<Move,number>={
  進軍:0,試探攻擊:5,頑強攻擊:10,果斷突擊:30,圍攻:15,單挑:5,
  普通射擊:10,連續射擊:20,狙擊:30,落石:10,放火:5,妖術:40,
@@ -194,9 +204,13 @@ function fight(w:World,c:Campaign,m:Move,id?:number){
  let message=p.name+' · '+m;
  if(m==='進軍'){
   u.range=Math.max(1,u.range-(u.horses>=u.soldiers?2:1));
-  if(b.followUp){u.moved=true;u.acted=false;message+='，仍可下令'}
+  u.moved=true;u.acted=false;message+='，仍可下令'
  }
- else if(m==='休息')heal(h.stamina<1?1:5);
+ else if(m==='休息'){
+  const before=h.stamina;
+  heal(restGain(before,u));
+  message+='，體力 +'+Math.round(h.stamina-before);
+ }
  else if(price&&p.intelligence<80&&roll>=p.intelligence+20)message+='失敗';
  else if(m==='道符療傷')heal(35);
  else if(m==='召集士兵'){u.soldiers+=u.reserve;u.reserve=0}
@@ -236,7 +250,7 @@ function fight(w:World,c:Campaign,m:Move,id?:number){
    return message;
   }
  }
- transfer(s,b.units,1);
+ c.loadouts=[...c.loadouts??[],...b.units.map(personal)];
  delete c.battle;
  let result=m==='撤退'?'撤回本寨':'遠征失利';
  if(!b.enemy){
