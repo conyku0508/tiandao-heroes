@@ -272,7 +272,7 @@ let lastVisual='';setInterval(()=>{if(scene.marker&&officers){
  $('date').textContent=current?current.year+'年'+current.month+'月'+current.day+'日 · '+world.people[0].name:`第 ${Math.floor(day/RULES.seasonDays)+1} 季　開寨 ${day+1} 日`;const sky=weather(world);
  $('date').textContent+=' · '+sky+' · 民望 '+(s.fame??0);
  audio.setScene(scene.speed>0,sky);
- const events=$('events');events.replaceChildren();for(const [i,text] of s.log.slice(0,4).entries()){const row=document.createElement('p');if(i===0)row.id='event';const date=document.createElement('span');date.className='event-date';date.textContent=i===0?'最新':'先前';row.append(date,document.createTextNode(text));events.append(row);}if(scene.marker)minimap.draw();const signature=s.buildings.map(b=>`${b.id}:${Math.floor(b.progress*100)}`).join(',');if(signature!==lastVisual&&scene.marker){scene.refreshBuildings();lastVisual=signature;}if(mode==='build'&&buildKind&&scene.selected){
+ const events=$('events');events.replaceChildren();for(const [i,text] of s.log.slice(0,4).entries()){const row=document.createElement('p');if(i===0)row.id='event';const date=document.createElement('span');date.className='event-date';date.textContent=i===0?'最新':'先前';row.append(date,document.createTextNode(text));events.append(row);}if(scene.marker)minimap.draw();const signature=s.buildings.map(b=>`${b.id}:${b.progress===1}`).join(',');if(signature!==lastVisual&&scene.marker){scene.refreshBuildings();lastVisual=signature;}else if(scene.marker)scene.updateProgress();if(mode==='build'&&buildKind&&scene.selected){
  const {x,y}=scene.selected;
  const error=world.canBuild(buildKind,x,y);
  const btn=$<HTMLButtonElement>('confirm-build');

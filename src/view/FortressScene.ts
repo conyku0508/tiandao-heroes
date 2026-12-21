@@ -322,7 +322,13 @@ export class FortressScene extends Phaser.Scene {
   c.scrollX+=(x-c.centerX)*shift;c.scrollY+=(y-c.centerY)*shift;
   c.setZoom(next);
  }
- refreshBuildings(){this.objects.forEach(o=>o.destroy());this.objects=[];
+ private progressLabels=new Map<number,Phaser.GameObjects.Text>();
+ updateProgress(){
+  for(const b of this.world.state.buildings){
+   this.progressLabels.get(b.id)?.setText(Math.floor(b.progress*100)+'%');
+  }
+ }
+ refreshBuildings(){this.progressLabels.clear();this.objects.forEach(o=>o.destroy());this.objects=[];
  if(this.world.state.mapVersion===4)for(const s of FORTRESS_SCENERY){if(s.key==='plot'&&this.world.state.buildings.some(b=>b.x<s.x+s.width&&b.y<s.y+s.height&&b.x+footprint(b.kind)>s.x&&b.y+footprint(b.kind)>s.y))continue;const p=project(s.x+(s.width-1)/2,s.y+(s.height-1)/2,this.world.tile(s.x,s.y).z);const prop=this.add.image(p.x,p.y+25,this.placementKey(s.key,s.x,s.y)).setOrigin(.5,1).setDepth(s.key==='plot'?-.5:s.x+s.y+1);
  if(prop.texture.key==='village-pine')prop.setDisplaySize(76,62);
  if(s.key.startsWith('wall')||s.key==='gate'){
@@ -345,7 +351,7 @@ export class FortressScene extends Phaser.Scene {
   if(b.kind==='bridge'&&(this.world.tile(b.x-1,b.y)?.kind==='river'||this.world.tile(b.x+1,b.y)?.kind==='river')&&b.x!==30)img.setFlipX(true);
   img.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',()=>this.pickSprite(b.x,b.y,null));
   this.objects.push(img);
-  if(b.progress<1)this.objects.push(this.add.text(p.x,p.y-12,Math.floor(b.progress*100)+'%',{fontSize:'14px',backgroundColor:'#253140'}).setOrigin(.5).setDepth(890));
+  if(b.progress<1){const label=this.add.text(p.x,p.y-12,Math.floor(b.progress*100)+'%',{fontSize:'14px',backgroundColor:'#253140'}).setOrigin(.5).setDepth(890);this.progressLabels.set(b.id,label);this.objects.push(label);}
   continue;
  }
  const offset=this.world.state.mapVersion===5?(footprint(b.kind)-1)/2:this.modern&&b.kind==='housing'?0:.5;
@@ -368,7 +374,7 @@ export class FortressScene extends Phaser.Scene {
  }
  if(b.kind==='fence'||(b.kind==='bridge'&&!groupedBridge))image.setScale(.52);image.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',()=>this.pickSprite(b.x,b.y,null));this.objects.push(image);
  if(this.modern&&!['road','bridge','fence','housing'].includes(b.kind)){const label=this.add.text(image.x,image.y-5-image.displayHeight*.96,({headquarters:'聚義堂',farmland:'農田',market:'市場',tavern:'酒館',barracks:'軍營','training-ground':'演武場',fishery:'漁場'} as Record<string,string>)[b.kind]??'',{fontFamily:'serif',fontSize:'14px',backgroundColor:'#191817f5',color:'#eee5c9',padding:{x:5,y:2}}).setOrigin(.5).setDepth(800);this.objects.push(label);}
- if(b.progress<1){const text=this.add.text(p.x,p.y-55,Math.round(b.progress*100)+'%',{fontSize:'13px',backgroundColor:'#172c29',color:'#efdca7'}).setOrigin(.5).setDepth(900);this.objects.push(text);}}}
+ if(b.progress<1){const text=this.add.text(p.x,p.y-55,Math.round(b.progress*100)+'%',{fontSize:'13px',backgroundColor:'#172c29',color:'#efdca7'}).setOrigin(.5).setDepth(900);this.progressLabels.set(b.id,text);this.objects.push(text);}}}
  showForest=false;
  private drawBuildSites(){
   const {heroes,money,buildings}=this.world.state;
