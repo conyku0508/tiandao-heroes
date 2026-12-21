@@ -1,3 +1,5 @@
+import {send,missions,loot,trade,level,odds,fort,locals,type Task,type Item} from '../systems/envoys';
+import {sites} from '../data/maps/basins';
 import {roads,appeal} from '../systems/roads';
 import {field,prepare,estimate} from './Army';
 import {distribute,maxParty,type Loadout} from '../systems/units';
@@ -11,6 +13,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
  dialog.id='council';
  const s=w.state;s.campaign??=fresh();
  let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!,region=regions.findIndex(r=>r!==w.site?.region);
+ let task:Task='親善',item:Item='money',town=place;
  let team:Loadout[]=[];
  let good:Good='food',plot=-1;
  dialog.onclose=()=>dialog.remove();
@@ -96,9 +99,23 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    }
    line('已佔領　'+(c.occupied.join('、')||'尚無'));
   }else if(page==='外交'){
-   select('往來地區',regions.map((r,i)=>r+' · 友好 '+c.friends[i]+' · 盟期剩 '+Math.max(0,c.treaties[i]-day(w))+' 日'),region,i=>region=i);
-   run('訪問 · 金 80',{type:'visit',region});run('締盟',{type:'ally',region});run('解盟',{type:'cancel',region});
-   line('每次訪問增加 25 友好，達 50 可締盟，90 日內不得攻打。');
+   const towns=sites.filter(t=>t.title!==w.title&&!c.occupied.includes(t.title));
+   if(!towns.length){line('各地皆已歸附');return}
+   if(!towns.some(t=>t.title===town))town=towns[0].title;
+   const f=fort(w,town),tasks=Object.keys(missions) as Task[],items=Object.keys(loot) as Item[];
+   select('對方城寨',towns.map(t=>t.region+' · '+t.title+(s.heroes.some(h=>h.prison===t.title)?' 有俘虜':'')),towns.findIndex(t=>t.title===town),i=>town=towns[i].title);
+   line('友好 '+f.friends+' · 盟期 '+Math.max(0,f.treaty-day(w))+' 日 · '+(f.sleep?'昏睡 '+f.sleep+' 日':'金 '+f.stock.money+' 糧 '+f.stock.food));
+   if(f.mission)line(w.people[f.mission.id].name+' 執行'+f.mission.task+'中');
+   else{
+    select('外交指令',tasks,tasks.indexOf(task),i=>task=tasks[i]);
+    if(task==='索討'||task==='竊盜')select('索取物資',items.map(k=>loot[k]+' × '+f.stock[k]),items.indexOf(item),i=>item=items[i]);
+    const ids=w.people.map((_,i)=>i).sort((a,b)=>level(w,b,task)-level(w,a,task));
+    select('使者',ids.map(i=>w.people[i].name+' · '+trade(task)+' '+level(w,i,task)+' · '+s.heroes[i].status),ids.indexOf(person),i=>person=ids[i]);
+    const cmd={type:'send',task,town,item,id:person} as const;
+    run('派遣 · 金 80 · 暫估 '+odds(w,cmd)+'%',cmd);
+    line('需 '+trade(task)+' '+missions[task]+' 級 · 一日回報 · 每兩次出使提升一級（暫定）');
+   }
+   line('當地好漢　'+(locals(w,town).join('、')||'無'));
   }else if(page==='整備'){
    prepare(w,pane,structuredClone(c.loadouts??[]),result=>{
     const msg=order(w,{type:'equip',team:result});

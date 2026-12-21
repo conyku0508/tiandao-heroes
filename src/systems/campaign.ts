@@ -1,3 +1,4 @@
+import {send,release,capture,type Fort,type Mission} from './envoys';
 import {invite,type Roads,register} from './roads';
 import {available,checkTeam,distribute,quote,issue,personal,validHome,shortage,validUnits,type Battle,type Unit,type Loadout} from './units';
 import type {World,State} from './world';
@@ -13,7 +14,7 @@ export const targets=[...sites.map(t=>t.title),'東京'];
 export const moves=['進軍','試探攻擊','頑強攻擊','果斷突擊','圍攻','單挑','普通射擊','連續射擊','狙擊','落石','放火','妖術','道符療傷','召集士兵','使敵混亂','休息','撤退'] as const;
 export type Move=typeof moves[number];
 export type Campaign={
- roads?:Roads;loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
+ forts?:Record<string,Fort>;roads?:Roads;loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
  friends:number[];treaties:number[];occupied:string[];battle?:Battle;won:boolean;lastCall:number;
 };
 export function fresh():Campaign{
@@ -54,7 +55,7 @@ function trait(p:Person){
 }
 export type Order=
  |{type:'buy'|'sell';item:Good}|{type:'hire';name:string;id:number}|{type:'gift'|'oath'|'upgrade';id:number}
- |{type:'train'|'draft'|'alms'}|{type:'visit'|'ally'|'cancel';region:number}
+ |{type:'train'|'draft'|'alms'}|Mission
  |{type:'equip';team:Loadout[]}|{type:'march';team?:Loadout[];target:string;id:number;raid:boolean}|{type:'fight';id?:number;move:Move};
 
 export function order(w:World,o:Order):string{
@@ -112,21 +113,13 @@ export function order(w:World,o:Order):string{
   if(!has('training-ground')||(!c.soldiers&&!c.loadouts?.some(u=>u.soldiers)))return '需有練兵場與士兵';
   if(s.food<30||c.morale>=100)return '需糧 30 且士氣未滿';
   s.food-=30;c.morale=Math.min(100,c.morale+15);return done('操練完成，士氣 '+c.morale);
- case 'visit':case 'ally':case 'cancel':{
-  const i=o.region;if(!regions[i]||regions[i]===w.site?.region)return '請選其他地區';
-  if(o.type==='cancel'){c.treaties[i]=0;c.friends[i]=0;return done('不再與'+regions[i]+'結盟')}
-  if(c.treaties[i]>day(w))return '已在盟期內';
-  if(o.type==='visit'){
-   if(s.money<80||c.friends[i]>=100)return '需金 80 且友好未滿';
-   s.money-=80;c.friends[i]+=25;return done('訪問'+regions[i]+'，友好 +25');
-  }
-  if(c.friends[i]<50)return '友好需達 50';
-  c.treaties[i]=day(w)+90;return done('與'+regions[i]+'結盟九個月');
- }
+ case 'send':return send(w,o);
  case 'march':{
   if(c.won||expired(w))return c.won?'已擒高俅':'已過 1128 年期限';
   if(!targets.includes(o.target)||w.title===o.target||c.occupied.includes(o.target))return '請選未佔領的要塞';
-  if(c.treaties[regionOf(o.target)]>day(w))return '盟期內不可攻擊';
+  const f=c.forts?.[o.target];
+  if(f?.mission)return '請等使者回報';
+  if((f?.treaty??c.treaties[regionOf(o.target)])>day(w))return '盟期內不可攻擊';
   if(o.target==='東京'&&((s.fame??0)<1000||o.raid))return '需民望千點取得聖旨，再選佔領';
   const saved=c.loadouts?.find(t=>t.id===o.id);
   const team=o.team??(saved?[saved]:distribute(s,[o.id]));
@@ -142,6 +135,7 @@ export function order(w:World,o:Order):string{
   });
   c.battle={target:o.target,raid:o.raid,enemy:o.target==='東京'?240:45+targets.indexOf(o.target)*2,
    units,round:1,enemyEnergy:100,confused:false};
+  if(f?.provoked){for(const u of units)u.range=1;delete f.provoked}
   return done('進軍'+o.target+'，渡河折兵 '+units.reduce((n,u)=>n+u.reserve,0));
  }
  case 'fight':return fight(w,c,o.move,o.id);
@@ -219,7 +213,7 @@ function fight(w:World,c:Campaign,m:Move,id?:number){
  if(b.enemy&&m!=='撤退'){
   if(b.units.some(available))return message;
   const front=b.units.filter(t=>t.soldiers).sort((a,z)=>a.range-z.range||a.id-z.id)[0];
-  if(!b.confused&&b.enemyEnergy>=10){
+  if(!c.forts?.[b.target]?.sleep&&!b.confused&&b.enemyEnergy>=10){
    const lost=Math.min(front.soldiers,Math.ceil((3+b.enemy/18)*(c.oaths.includes(front.id)?.65:1)));
    front.soldiers-=lost;front.reserve+=lost;
    message+='，'+w.people[front.id].name+' 受擊 −'+lost;
@@ -238,9 +232,13 @@ function fight(w:World,c:Campaign,m:Move,id?:number){
  let result=m==='撤退'?'撤回本寨':'遠征失利';
  if(!b.enemy){
   if(b.raid){s.money+=320;s.food+=350;result='掠得金 320、糧 350'}
-  else{c.occupied.push(b.target);result='攻下'+b.target}
+  else{release(w,b.target);c.occupied.push(b.target);result='攻下'+b.target}
   s.fame=(s.fame??0)+(b.raid?20:100);
   if(b.target==='東京'){c.won=true;result='擒獲高俅，奉詔功成'}
+ }
+ if(b.enemy&&m!=='撤退'&&b.target!=='東京'){
+  const defeated=b.units.find(t=>!t.soldiers&&t.id!==0);
+  if(defeated)capture(w,defeated.id,b.target);
  }
  w.note(result);return result;
 }
