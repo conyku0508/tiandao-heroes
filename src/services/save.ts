@@ -1,3 +1,4 @@
+import {convertSolo} from '../systems/units';
 import {validPractice} from '../systems/training';
 import {company,validateCampaign} from '../systems/campaign';
 import {sites} from '../data/maps/basins';
@@ -10,7 +11,8 @@ const finite=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 export function validateSave(value:unknown):State {
  if(!value||typeof value!=='object')throw Error('存檔格式錯誤');const s=structuredClone(value) as State;
  const oldStats=s.ruleset==='prototype-3';
- if(oldStats)s.ruleset=RULES.version;
+ const solo=oldStats||s.ruleset==='prototype-4';
+ if(solo)s.ruleset=RULES.version;
  const legacy=s.ruleset==='prototype-1'||s.ruleset==='prototype-2';
  if(legacy&&s.version===1&&s.ruleset==='prototype-2')s.ruleset=RULES.version;
  if(s.version===1&&s.ruleset==='prototype-1'&&finite(s.tick)&&Number.isInteger(s.tick)){s.tick*=24;s.ruleset=RULES.version;}
@@ -20,6 +22,7 @@ export function validateSave(value:unknown):State {
  if(s.landscape!==undefined&&(!s.choice||(!sites.some(t=>t.title===s.landscape)&&s.landscape!==opening(s.choice)?.region)))throw Error('地形紀錄損毀');
  if(s.campaign!==undefined){
   if(!s.campaign||!Array.isArray(s.heroes))throw Error('軍務存檔損毀');
+  if(solo&&s.campaign.battle)convertSolo(s);
   validateCampaign(s);
  }
  const people=company(s);
@@ -31,10 +34,6 @@ export function validateSave(value:unknown):State {
   if(s.landscape&&!people[h?.id]?.provisional)continue;
   const cap=people[h?.id]?.health;
   if(cap<90&&finite(h.stamina)&&h.stamina>cap&&h.stamina<=90)h.stamina=cap;
- }
- if(oldStats&&s.campaign?.battle){
-  const b=s.campaign.battle;
-  b.energy=Math.min(b.energy,people[b.id].health);
  }
  const position=(p:{x:number;y:number})=>Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<SIZE&&p.y<SIZE;
  if(s.buildings.length>4096||new Set(s.buildings.map(b=>b.id)).size!==s.buildings.length||!s.buildings.every(b=>Number.isInteger(b.id)&&b.id>0&&b.id<s.nextId&&b.kind in definitions&&position(b)&&finite(b.progress)&&b.progress<=1&&finite(b.scale)&&[1,2,3].includes(b.level)))throw Error('建築存檔損毀');
@@ -74,6 +73,7 @@ async function access(slot:string,replacement?:State){
    const read=store.get(slot);
    read.onsuccess=()=>{
     const old=read.result;
+    if(slot==='manual'&&old?.ruleset==='prototype-4')store.put(old,'before-units');
     if(slot==='manual'&&old?.ruleset==='prototype-3')store.put(old,'before-story-stats');
     if(slot==='manual'&&['prototype-1','prototype-2'].includes(old?.ruleset))store.put(old,'before-residents');
     if(replacement)store.put(replacement,'manual');

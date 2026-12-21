@@ -166,3 +166,13 @@ footer.collapsed #jobs,#roster button[hidden]{display:none}
 #council .clash~select{clear:both;display:block}
 .gallery .assessment{max-height:100%;overflow:auto;box-sizing:border-box;padding:6px;font-size:clamp(13px,2.1vw,16px);line-height:1.45;touch-action:pan-y}
 .assessment div:nth-child(n+5){font-size:.9em;color:#6c391b}
+.army-tools{display:flex;align-items:center;gap:3px}
+#council .army-tools select{flex:1;min-width:0;width:0}
+.army-tools button{white-space:nowrap}
+.unit-kit{display:grid;grid-template-columns:1.6fr repeat(5,1fr);align-items:end;text-align:center;border-bottom:1px solid #bdaf92;padding:3px 0}
+.unit-kit label{min-width:0}
+.unit-kit input{display:block;box-sizing:border-box;width:100%;height:44px;text-align:center;font:inherit;border:1px inset #ddd;background:#fff}
+.unit-card{padding-top:5px}
+.unit-card .clash{width:27%}
+.unit-card .army-tools{margin-top:4px}
+@media(max-width:730px){.unit-kit input{font-size:13px;padding:0}.unit-card .clash{width:22%}#council .unit-kit button{padding:0}}

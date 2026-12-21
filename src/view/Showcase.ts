@@ -7,7 +7,7 @@ import {loadFigures,ready} from './FullFigure';
 
 const labels:Record<Pose,string>={...sounds,clinic:'搗藥',idle:'待命',duel:'近戰',shoot:'射擊',magic:'妖術',fire:'放火',rock:'落石',heal:'療傷'};
 const tactics:Record<Move,Pose>={
- 進軍:'walk',試探攻擊:'duel',頑強攻擊:'duel',果斷突擊:'duel',普通射擊:'shoot',連續射擊:'shoot',狙擊:'shoot',
+ 進軍:'walk',圍攻:'duel',單挑:'duel',使敵混亂:'magic',試探攻擊:'duel',頑強攻擊:'duel',果斷突擊:'duel',普通射擊:'shoot',連續射擊:'shoot',狙擊:'shoot',
  落石:'rock',放火:'fire',妖術:'magic',道符療傷:'heal',召集士兵:'idle',休息:'idle',撤退:'walk'
 };
 function stage(scene:Phaser.Scene,parent:Element,actor:()=>string,pose:()=>Pose,enemy?:string){

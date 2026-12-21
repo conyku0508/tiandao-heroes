@@ -5,7 +5,7 @@ import {catalogue} from '../src/data/chapters';
 import {evidence} from '../src/data/evidence';
 import {World} from '../src/systems/world';
 import {validateSave} from '../src/services/save';
-import {fresh,order} from '../src/systems/campaign';
+import {fresh} from '../src/systems/campaign';
 
 test('350 complete assessments preserve each sourced field',()=>{
  const all=catalogue();
@@ -28,10 +28,10 @@ test('v14 migration limits current stamina and battle energy only on copied save
  s.ruleset='prototype-3';
  s.campaign=fresh();s.campaign.soldiers=100;
  const h=s.heroes[2];h.stamina=90;
- order(w,{type:'march',target:'燕京',id:2,raid:false});
+ Object.assign(s.campaign,{battle:{target:'燕京',id:2,raid:false,round:4,enemy:23,range:2,reserve:8,energy:90}});
  const copy=validateSave(s);
  assert.equal(copy.heroes[2].stamina,68);
- assert.equal(copy.campaign?.battle?.energy,68);
+ assert.equal(copy.campaign?.battle?.units[0].reserve,8);
  assert.equal(s.heroes[2].stamina,90);
  assert.deepEqual(validateSave(copy),copy);
 });

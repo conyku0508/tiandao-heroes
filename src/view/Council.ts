@@ -1,5 +1,7 @@
-import {gallery,clash} from './Showcase';
-import {goods,order,stock,guests,fee,regions,day,targets,moves,fresh,expired,type Good,type Order} from '../systems/campaign';
+import {field,prepare,estimate} from './Army';
+import {distribute,maxParty,type Loadout} from '../systems/units';
+import {gallery} from './Showcase';
+import {goods,order,stock,guests,fee,regions,day,targets,fresh,expired,type Good,type Order} from '../systems/campaign';
 import type {World} from '../systems/world';
 import {definitions} from '../data/rules';
 
@@ -8,6 +10,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
  dialog.id='council';
  const s=w.state;
  let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!,region=regions.findIndex(r=>r!==w.site?.region);
+ let team:Loadout[]=[];
  let good:Good='food',plot=-1;
  dialog.onclose=()=>dialog.remove();
  document.body.append(dialog);
@@ -17,7 +20,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
   dialog.innerHTML='<div class="c-title">聚義堂 · '+w.title+'<button aria-label="關閉指令">×</button></div><div class="c-body"><aside></aside><section></section></div><div class="c-log" role="status"></div>';
   const pane=dialog.querySelector('section')!,side=dialog.querySelector('aside')!;
   dialog.querySelector('button')!.onclick=()=>dialog.close();
-  dialog.querySelector('.c-log')!.textContent=message||'金 '+s.money+'　糧 '+s.food+'　民望 '+(s.fame??0)+'　兵 '+c.soldiers+'　士氣 '+c.morale;
+  dialog.querySelector('.c-log')!.textContent=message||'金 '+s.money+'　糧 '+s.food+'　民望 '+(s.fame??0)+'　未配兵 '+c.soldiers+'　士氣 '+c.morale;
   function button(text:string,click:()=>void,parent:Element=pane){
    const b=document.createElement('button');b.textContent=text;b.onclick=click;parent.append(b);return b;
   }
@@ -68,28 +71,54 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    line('每批 '+amount+'　暫定固定市價');
    run('買入 · 金 '+price,{type:'buy',item:good});run('賣出 · 得金 '+Math.floor(price*.7),{type:'sell',item:good});
   }else if(page==='軍備'){
-   line('兵力 '+c.soldiers+'　士氣 '+c.morale+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
-   if(!battle){
+   line('庫存 · 兵 '+c.soldiers+'　士氣 '+c.morale+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
+   if(battle){
+    for(const u of battle.units)line(w.people[u.id].name+'　兵 '+u.soldiers+'　武 '+u.weapons+'　馬 '+u.horses+'　船 '+u.ships+'　符 '+u.scrolls);
+   }else{
     run('徵兵 · 金糧各 60',{type:'draft'});run('練兵 · 糧 30',{type:'train'});
-    line('先建軍營，每日可徵一次。練兵需練兵場。');
+    button('整頓軍備 · '+(c.loadouts?.length??0)+' 隊',()=>{page='整備';draw()});
+    line('軍營每日可徵一次，練兵需練兵場。軍備套用後隨人保留。');
    }
    line('已佔領　'+(c.occupied.join('、')||'尚無'));
   }else if(page==='外交'){
    select('往來地區',regions.map((r,i)=>r+' · 友好 '+c.friends[i]+' · 盟期剩 '+Math.max(0,c.treaties[i]-day(w))+' 日'),region,i=>region=i);
    run('訪問 · 金 80',{type:'visit',region});run('締盟',{type:'ally',region});run('解盟',{type:'cancel',region});
    line('每次訪問增加 25 友好，達 50 可締盟，90 日內不得攻打。');
+  }else if(page==='整備'){
+   prepare(w,pane,structuredClone(c.loadouts??[]),result=>{
+    const msg=order(w,{type:'equip',team:result});
+    team=[];page='軍備';draw(msg);
+   },true);
+  }else if(page==='編制'){
+   prepare(w,pane,structuredClone(team),result=>{team=result;person=team[0].id;page='遠征';draw()});
   }else if(page==='遠征'){
-   line(c.won?'已擒高俅，奉詔功成':expired(w)?'已過期限，可繼續經營':(s.fame??0)>=1000?'聖旨已至，可攻東京':'民望達千，1128 年前佔領東京。需金 50、糧 100、兵 20。');
-   choose();select('進軍要塞',targets.map(t=>t+(t===w.title?' · 本寨':c.occupied.includes(t)?' · 已佔':'')),targets.indexOf(place),i=>place=targets[i]);
-   run('佔領',{type:'march',target:place,id:person,raid:false});run('掠奪',{type:'march',target:place,id:person,raid:true});
+   const armed=(c.loadouts??[]).filter(u=>{
+    const h=s.heroes[u.id];
+    return u.soldiers&&h.target===null&&!h.path.length&&!h.field&&!h.recovery&&h.stamina>=10;
+   }).slice(0,maxParty);
+   const saved=c.loadouts?.find(u=>u.id===person);
+   const party=team.length?team:saved?[saved]:distribute(s,[person]);
+   if(team.length)line(team.slice(0,4).map(u=>w.people[u.id].name).join('、')+(team.length>4?'…':''));
+   else choose();
+   line(estimate(party));
+   select('進軍要塞',targets.map(t=>t+(t===w.title?' · 本寨':c.occupied.includes(t)?' · 已佔':'')),targets.indexOf(place),i=>place=targets[i]);
+   button('編制',()=>{
+    if(!team.length){
+     const h=s.heroes[person];
+     team=h.target===null&&!h.path.length&&!h.field&&!h.recovery&&h.stamina>=10?structuredClone(party):[];
+    }
+    page='編制';draw();
+   });
+   if(armed.length)button('調集 '+armed.length+' 隊',()=>{team=structuredClone(armed);page='編制';draw()});
+   if(team.length)button('重選',()=>{team=[];draw()});
+   for(const raid of [false,true])button(raid?'掠奪':'佔領',()=>{
+    const result=order(w,{type:'march',target:place,id:person,team:party,raid});
+    if(c.battle||s.campaign?.battle){team=[];page='交鋒'}
+    draw(result);
+   });
+   line(c.won?'已擒高俅，奉詔功成':expired(w)?'已過期限，可繼續經營':(s.fame??0)>=1000?'聖旨已至，可攻東京':'最多 20 人，至少 20 兵。民望達千，1128 年前佔領東京。');
   }else if(battle){
-   line(battle.target+'　第 '+battle.round+'/30 回合　敵 '+battle.enemy+'　距 '+battle.range+' 格');
-   line(w.people[battle.id].name+'　體 '+battle.energy+'　兵 '+c.soldiers+'　符 '+c.scrolls+'　近攻方可擒敵');
-   select('戰術',Array.from(moves),0,()=>{});
-   const tactics=pane.querySelector('select')!;
-   tactics.onchange=null;
-   clash(scene,pane,w.people[battle.id].name,battle.target,()=>moves[tactics.selectedIndex]);
-   button('執行戰術',()=>{const result=order(w,{type:'fight',move:moves[tactics.selectedIndex]});if(!c.battle)page='遠征';draw(result)});
+   field(w,scene,pane,battle,msg=>{if(!c.battle)page='遠征';draw(msg)});
   }
  }
  draw();dialog.showModal();
