@@ -48,6 +48,25 @@ export class FortressScene extends Phaser.Scene {
   return cell<16?'man'+cell:'support'+(cell-16);
  }
 
+ private guests:{sprite:Phaser.GameObjects.Image;tag:Phaser.GameObjects.Text}[]=[];
+ private showVisitors(){
+  const w=this.world,s=w.state,list=s.campaign?.roads?.visitors??[];
+  while(this.guests.length>list.length){
+   const {sprite,tag}=this.guests.pop()!;sprite.destroy();tag.destroy();
+  }
+  list.forEach((v,i)=>{
+   const {sprite,tag}=this.guests[i]??={sprite:this.add.image(0,0,'dense-hero-0').setOrigin(32/104,52/60),
+    tag:this.add.text(0,0,'',{fontSize:'14px',color:'#fff1bf',backgroundColor:'#194941',padding:{x:4,y:2}}).setOrigin(.5,1)};
+   const p=project(v.x,v.y,w.tile(v.x,v.y).z),next=w.tiles[v.path[0]];
+   const dest=next?project(next.x,next.y,next.z):p;
+   const tick=s.tick+this.elapsed/100,f=tick%2/2;
+   const job=next?'walk':s.buildings.find(b=>b.id===v.building)?.kind==='tavern'?'drink':'trade';
+   const key=this.motion.draw(this,400+i,faceKey(v.name),job,Math.floor(tick*(next?2:1))%12,dest.x<p.x,v.name);
+   sprite.setTexture(key).setScale(key.startsWith('figure-')?.225:.45)
+    .setPosition(p.x+(dest.x-p.x)*f,p.y+18+(dest.y-p.y)*f).setDepth(v.x+v.y+2.3);
+   tag.setText('客 · '+v.name).setPosition(sprite.x,sprite.y-46).setDepth(900);
+  });
+ }
  private gridLayer!:SurveyGrid;
  private ghost!:Phaser.GameObjects.Image;
  private plots!:Phaser.GameObjects.Graphics;
@@ -371,6 +390,7 @@ export class FortressScene extends Phaser.Scene {
  }
  for(const h of this.world.state.heroes){
   const t=this.world.tile(h.x,h.y),p=project(h.x,h.y,t.z),sprite=this.heroes[h.id];
+  if(h.busy==="被俘"||h.busy==="出使"){sprite.setVisible(false);continue}
   const job=activity(this.world,h),boat=job==='boat';
   const tick=this.world.state.tick+this.elapsed/100;
   const next=this.world.tiles[h.path[0]];
@@ -402,6 +422,7 @@ export class FortressScene extends Phaser.Scene {
   // Phaser flips around the texture centre. Mirror only symmetric boats.
   sprite.setFlipX(legacyBoat&&left);
  }
+ this.showVisitors();
  const active=this.chosen===null?null:this.heroes[this.chosen];
  this.arrow.setVisible(!!active?.visible);
  if(active)this.arrow.setPosition(active.x,active.y-55-3*Math.sin(this.world.state.tick*.35)).setScale(1/this.zoom);

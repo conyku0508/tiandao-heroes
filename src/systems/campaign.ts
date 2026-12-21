@@ -1,3 +1,4 @@
+import {invite,type Roads,register} from './roads';
 import {available,checkTeam,distribute,quote,issue,personal,validHome,shortage,validUnits,type Battle,type Unit,type Loadout} from './units';
 import type {World,State} from './world';
 import {RULES,type BuildingKind} from '../data/rules';
@@ -12,14 +13,14 @@ export const targets=[...sites.map(t=>t.title),'東京'];
 export const moves=['進軍','試探攻擊','頑強攻擊','果斷突擊','圍攻','單挑','普通射擊','連續射擊','狙擊','落石','放火','妖術','道符療傷','召集士兵','使敵混亂','休息','撤退'] as const;
 export type Move=typeof moves[number];
 export type Campaign={
- loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
+ roads?:Roads;loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
  friends:number[];treaties:number[];occupied:string[];battle?:Battle;won:boolean;lastCall:number;
 };
 export function fresh():Campaign{
  return {recruits:[],oaths:[],gifts:[],soldiers:0,morale:40,horses:0,ships:0,scrolls:0,
   friends:regions.map(()=>0),treaties:regions.map(()=>0),occupied:[],won:false,lastCall:-1};
 }
-const candidates=catalogue().slice(0,108);
+const candidates=register;
 export function company(s:State){
  const team=roster(s.choice);
  for(const name of s.campaign?.recruits??[]){
@@ -46,22 +47,13 @@ export const day=(w:World)=>Math.floor(w.state.tick/RULES.dayTicks);
 export const expired=(w:World)=>!!w.state.choice&&calendar(w.state.choice,w.state.tick).year>=1128;
 const regionOf=(title:string)=>regions.indexOf(sites.find(t=>t.title===title)?.region??'京畿');
 export const stock=(w:World,k:Good)=>k==='food'||k==='weapons'?w.state[k]??0:w.state.campaign?.[k]??0;
-export function guests(w:World){
- const pool=candidates.filter(d=>!w.people.some(p=>p.name===d.name));
- const start=pool.length?(day(w)*3)%pool.length:0;
- return [...pool.slice(start),...pool.slice(0,start)].slice(0,3);
-}
 function trait(p:Person){
  const a=[p.honour,p.kindness,p.bravery];
  if(a.includes(undefined))return -1;
  return a.indexOf(Math.max(...a as number[]));
 }
-export function fee(w:World,d:Person){
- const tavern=w.state.buildings.some(b=>b.kind==='tavern'&&b.progress===1);
- return Math.max(50,Math.round((d.strength+d.intelligence+d.skill)*2-(w.people[0].kindness??50)-(w.state.fame??0)/3-(tavern?100:0)));
-}
 export type Order=
- |{type:'buy'|'sell';item:Good}|{type:'hire';name:string}|{type:'gift'|'oath'|'upgrade';id:number}
+ |{type:'buy'|'sell';item:Good}|{type:'hire';name:string;id:number}|{type:'gift'|'oath'|'upgrade';id:number}
  |{type:'train'|'draft'|'alms'}|{type:'visit'|'ally'|'cancel';region:number}
  |{type:'equip';team:Loadout[]}|{type:'march';team?:Loadout[];target:string;id:number;raid:boolean}|{type:'fight';id?:number;move:Move};
 
@@ -87,16 +79,7 @@ export function order(w:World,o:Order):string{
   if(o.item==='food'||o.item==='weapons')s[o.item]=n;else c[o.item]=n;
   s.money-=cost;return done((buy?'買入':'售出')+name+' '+count);
  }
- case 'hire':{
-  const d=guests(w).find(p=>p.name===o.name);if(!d)return '此人已離開';
-  const cost=fee(w,d);if(s.money<cost)return '金錢不足';
-  const tile=w.tiles.filter(t=>t.kind==='plain'&&w.walkable(t.x,t.y)&&!s.heroes.some(h=>h.x===t.x&&h.y===t.y))
-   .sort((a,b)=>Math.hypot(a.x-30,a.y-28)-Math.hypot(b.x-30,b.y-28))[0];
-  if(!tile)return '寨內無空地';
-  s.money-=cost;c.recruits.push(d.name);w.people.push({...d});
-  s.heroes.push({id:s.heroes.length,x:tile.x,y:tile.y,stamina:d.health,path:[],status:'待命',target:null});
-  return done(d.name+' 入寨，可派工');
- }
+ case 'hire':return invite(w,o.id,o.name);
  case 'alms':
   if(s.food<100||s.satisfaction>=100)return '需糧 100 且民心未滿';
   s.food-=100;s.satisfaction=Math.min(100,s.satisfaction+8);return done('開倉施糧，民心上升');

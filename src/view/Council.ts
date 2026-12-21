@@ -1,14 +1,15 @@
+import {roads,appeal} from '../systems/roads';
 import {field,prepare,estimate} from './Army';
 import {distribute,maxParty,type Loadout} from '../systems/units';
 import {gallery} from './Showcase';
-import {goods,order,stock,guests,fee,regions,day,targets,fresh,expired,type Good,type Order} from '../systems/campaign';
+import {goods,order,stock,regions,day,targets,fresh,expired,type Good,type Order} from '../systems/campaign';
 import type {World} from '../systems/world';
 import {definitions} from '../data/rules';
 
 export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promise<void>){
  const dialog=document.createElement('dialog');
  dialog.id='council';
- const s=w.state;
+ const s=w.state;s.campaign??=fresh();
  let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!,region=regions.findIndex(r=>r!==w.site?.region);
  let team:Loadout[]=[];
  let good:Good='food',plot=-1;
@@ -47,9 +48,23 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
   const d=w.people[person];
   const choose=()=>select('選擇好漢',w.people.map((p,i)=>p.name+' · '+p.profession+' · '+s.heroes[i].status),person,i=>person=i);
   if(page==='圖鑑'){gallery(scene,pane,d.name)}else if(page==='人事'){
-   line('流浪好漢 · 點選支付聘金。每日輪替，酒館與民望可降低聘金。');
-   const list=guests(w);if(!list.length)line('一百零八人已聚齊');
-   for(const p of list)run('錄用 '+p.name+' · '+p.profession+'　金 '+fee(w,p),{type:'hire',name:p.name});
+   const r=roads(w);
+   if(!r.visitors.length)line('暫無訪客。建好市場或酒館，開啟時間等待旅人抵達。民望越高越容易吸引來客。');
+   else {
+    line('選派說客，會面後才判定。進言為暫估。');
+    choose();
+    for(const v of r.visitors){
+     const place=s.buildings.find(b=>b.id===v.building);
+     const title=v.name+' · '+(place?.kind==='market'?'市場':'酒館')+' ('+v.x+','+v.y+')';
+     if(v.path.length)line(title+' 途中');
+     else if(v.agent!==undefined)line(title+' · '+w.people[v.agent].name+' '+s.heroes[v.agent].status);
+     else run('邀請 '+title+' · '+appeal(w,person,v.name)+'%',{type:'hire',name:v.name,id:person});
+    }
+   }
+   const counts=new Map<string,number>();
+   for(const place of Object.values(r.locations))counts.set(place,(counts.get(place)??0)+1);
+   line('各地動向 · '+Object.keys(r.locations).length+' 人在外');
+   line([...counts].map(([k,n])=>k+' '+n).join('　'));
   }else if(page==='賞賜'){
    choose();line('忠義 '+(d.honour??'—')+'　仁愛 '+(d.kindness??'—')+'　勇氣 '+(d.bravery??'—'));
    line('與首領最高德性相同可結義。受賞增加攻勢，結義減輕反擊。');
@@ -94,7 +109,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
   }else if(page==='遠征'){
    const armed=(c.loadouts??[]).filter(u=>{
     const h=s.heroes[u.id];
-    return u.soldiers&&h.target===null&&!h.path.length&&!h.field&&!h.recovery&&h.stamina>=10;
+    return u.soldiers&&!h.busy&&h.target===null&&!h.path.length&&!h.field&&!h.recovery&&h.stamina>=10;
    }).slice(0,maxParty);
    const saved=c.loadouts?.find(u=>u.id===person);
    const party=team.length?team:saved?[saved]:distribute(s,[person]);
