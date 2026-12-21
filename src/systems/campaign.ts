@@ -15,7 +15,7 @@ export const targets=[...sites.map(t=>t.title),'東京'];
 export const moves=['進軍','試探攻擊','頑強攻擊','果斷突擊','圍攻','單挑','普通射擊','連續射擊','狙擊','落石','放火','妖術','道符療傷','召集士兵','使敵混亂','休息','撤退'] as const;
 export type Move=typeof moves[number];
 export type Campaign={
- drills?:Drill[];forts?:Record<string,Fort>;roads?:Roads;loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
+ treasures?:number;drills?:Drill[];forts?:Record<string,Fort>;roads?:Roads;loadouts?:Loadout[];recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
  friends:number[];treaties:number[];occupied:string[];battle?:Battle;won:boolean;lastCall:number;
 };
 export function fresh():Campaign{
@@ -89,6 +89,7 @@ export function order(w:World,o:Order):string{
   const p=w.people[o.id];if(!p||!o.id)return '請選部屬';
   if(o.type==='gift'){
    if(c.gifts.includes(o.id))return '此人已受賞';
+   if(c.treasures){c.treasures--;c.gifts.push(o.id);return done(p.name+' 獲賜寶物，出征攻勢增強')}
    if((s.weapons??0)<1)return '請先取得武器';
    s.weapons!--;c.gifts.push(o.id);return done(p.name+' 獲賜武器，出征攻勢增強');
   }
@@ -236,7 +237,7 @@ function fight(w:World,c:Campaign,m:Move,id?:number){
  let result=m==='撤退'?'撤回本寨':'遠征失利';
  if(!b.enemy){
   if(b.raid){s.money+=320;s.food+=350;result='掠得金 320、糧 350'}
-  else{release(w,b.target);c.occupied.push(b.target);result='攻下'+b.target}
+  else{if(c.forts?.[b.target])c.forts[b.target].staff=[];release(w,b.target);c.occupied.push(b.target);result='攻下'+b.target}
   s.fame=(s.fame??0)+(b.raid?20:100);
   if(b.target==='東京'){c.won=true;result='擒獲高俅，奉詔功成'}
  }

@@ -4,17 +4,17 @@ import {roads,roll,idle,enlist} from './roads';
 import type {World} from './world';
 
 export const missions={親善:1,結盟:2,解盟:2,索討:2,挑釁:2,威壓:2,竊盜:1,迷魂藥:2,營救:3};
-export const loot={money:'黃金',weapons:'武器',ships:'軍船',horses:'軍馬',scrolls:'道符',food:'糧食'};
+export const loot={treasure:'寶物',money:'黃金',weapons:'武器',ships:'軍船',horses:'軍馬',scrolls:'道符',food:'糧食'};
 export type Task=keyof typeof missions;
 export type Item=keyof typeof loot;
 export type Mission={type:'send';id:number;town:string;task:Task;item:Item};
-export type Fort={friends:number;treaty:number;sleep:number;stock:Record<Item,number>;mission?:Mission&{until:number};provoked?:boolean};
+export type Fort={staff:string[];friends:number;treaty:number;sleep:number;stock:Record<Item,number>;mission?:Mission&{until:number};provoked?:boolean};
 export const today=(w:World)=>Math.floor(w.state.tick/RULES.dayTicks);
 export function fort(w:World,town:string){
  const c=w.state.campaign!,place=sites.find(t=>t.title===town)!;
  const index=[...new Set(sites.map(t=>t.region))].indexOf(place.region);
  return (c.forts??={})[town]??={friends:c.friends[index],treaty:c.treaties[index],sleep:0,
-  stock:{money:400,food:500,weapons:60,ships:40,horses:40,scrolls:80}};
+  staff:c.occupied.includes(town)?[]:locals(w,town).slice(0,3),stock:{treasure:2,money:400,food:500,weapons:60,ships:40,horses:40,scrolls:80}};
 }
 export function locals(w:World,town:string){
  return Object.entries(roads(w).locations).filter(([,t])=>t===town).map(([n])=>n);
@@ -76,16 +76,17 @@ function resolve(w:World,f:Fort,m:Mission){
  case '解盟':f.treaty=0;f.friends=0;return '解除盟約';
  case '挑釁':f.provoked=true;f.friends=0;return '守軍迎戰，下次交鋒敵軍先鋒出陣';
  case '索討':case '竊盜':{
-  const n=Math.min(f.stock[item],item==='money'||item==='food'?150:20);
+  const n=Math.min(f.stock[item],item==='treasure'?1:item==='money'||item==='food'?150:20);
   f.stock[item]-=n;
-  if(item==='money'||item==='food'||item==='weapons')s[item]=(s[item]??0)+n;else c[item]+=n;
+  if(item==='treasure')c.treasures=(c.treasures??0)+n;
+  else if(item==='money'||item==='food'||item==='weapons')s[item]=(s[item]??0)+n;else c[item]+=n;
   if(task==='竊盜')f.friends=0;
   return loot[item]+' +'+n;
  }
  case '迷魂藥':f.sleep=3;return '三日內停工、無法反擊';
  case '營救':release(w,town);return '救回被俘好漢';
  case '威壓':{
-  const team=locals(w,town);
+  const team=f.staff.splice(0);
   c.occupied.push(town);release(w,town);
   const cells=w.tiles.filter(t=>t.kind==='plain'&&w.walkable(t.x,t.y)&&!s.heroes.some(h=>h.x===t.x&&h.y===t.y))
    .sort((a,b)=>Math.hypot(a.x-30,a.y-28)-Math.hypot(b.x-30,b.y-28));
@@ -99,6 +100,7 @@ export function advanceEnvoys(w:World){
  for(const [town,f] of Object.entries(c.forts??{})){
   if(c.occupied.includes(town))continue;
   if(s.tick%RULES.dayTicks===0){
+   if(!f.sleep&&!f.mission&&today(w)%10===0)f.staff=locals(w,town).slice(-3);
    if(f.sleep)f.sleep--;
    else{f.stock.money+=10;f.stock.food+=20}
   }

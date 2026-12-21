@@ -78,8 +78,8 @@ export function travel(w:World){
  if(s.tick%RULES.dayTicks===1){
   const held=new Set(r.visitors.map(v=>v.name));
   for(const [name,place] of Object.entries(r.locations)){
-   if(held.has(name)||s.campaign?.forts?.[place]?.sleep)continue;
-   if(roll(r,100)<Math.min(10,(s.fame??0)/100))r.locations[name]=w.title;
+   if(held.has(name)||s.campaign?.forts?.[place]?.staff.includes(name)||s.campaign?.forts?.[place]?.sleep)continue;
+   if(roll(r,100)<Math.min(12,1+(s.fame??0)/100))r.locations[name]=w.title;
    else if(roll(r,100)<40)r.locations[name]=sites[roll(r,sites.length)].title;
   }
   arrive(w,r);
@@ -103,7 +103,7 @@ export function travel(w:World){
    }else w.note('未能與 '+v.name+' 會面');
   }else w.note(v.name+' 已離寨');
   if(h){delete h.busy;h.path=[];h.status='待命'}
-  if(r.locations[v.name])r.locations[v.name]=sites.find(t=>t.title!==w.title)!.title;
+  if(r.locations[v.name])r.locations[v.name]=sites.filter(t=>t.title!==w.title)[roll(r,sites.filter(t=>t.title!==w.title).length)].title;
   r.visitors.splice(r.visitors.indexOf(v),1);
  }
 }

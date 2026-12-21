@@ -1,11 +1,11 @@
 import {arms,baseline,type Arm} from '../systems/drills';
-import {send,missions,loot,trade,level,odds,fort,locals,type Task,type Item} from '../systems/envoys';
+import {missions,loot,trade,level,odds,fort,type Task,type Item} from '../systems/envoys';
 import {sites} from '../data/maps/basins';
-import {roads,appeal} from '../systems/roads';
+import {roads,appeal,idle} from '../systems/roads';
 import {field,prepare,estimate} from './Army';
 import {distribute,maxParty,type Loadout} from '../systems/units';
 import {gallery} from './Showcase';
-import {goods,order,stock,regions,day,targets,fresh,expired,type Good,type Order} from '../systems/campaign';
+import {goods,order,stock,day,targets,fresh,expired,type Good,type Order} from '../systems/campaign';
 import type {World} from '../systems/world';
 import {definitions} from '../data/rules';
 
@@ -13,7 +13,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
  const dialog=document.createElement('dialog');
  dialog.id='council';
  const s=w.state;s.campaign??=fresh();
- let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!,region=regions.findIndex(r=>r!==w.site?.region);
+ let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!;
  let task:Task='親善',item:Item='money',town=place;
  let team:Loadout[]=[];
  let arm:Arm="步兵";
@@ -31,7 +31,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    const b=document.createElement('button');b.textContent=text;b.onclick=click;parent.append(b);return b;
   }
   function run(text:string,cmd:Order){
-   button(text,()=>{
+   return button(text,()=>{
     const result=order(w,cmd);
     if(c.battle)page='交鋒';else if(page==='交鋒')page='遠征';
     draw(result);
@@ -68,13 +68,14 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    }
    const counts=new Map<string,number>();
    for(const place of Object.values(r.locations))counts.set(place,(counts.get(place)??0)+1);
-   line('各地動向 · '+Object.keys(r.locations).length+' 人在外');
-   line([...counts].map(([k,n])=>k+' '+n).join('　'));
+   const detail=document.createElement('details'),title=document.createElement('summary');
+   title.textContent='各地動向 · '+Object.keys(r.locations).length+' 人在外';
+   detail.append(title,[...counts].map(([k,n])=>k+' '+n).join('　'));pane.append(detail);
   }else if(page==='賞賜'){
    choose();line('忠義 '+(d.honour??'—')+'　仁愛 '+(d.kindness??'—')+'　勇氣 '+(d.bravery??'—'));
    line('與首領最高德性相同可結義。受賞增加攻勢，結義減輕反擊。');
    run(c.oaths.includes(person)?'已結義':'義結金蘭 '+c.oaths.length+'/10',{type:'oath',id:person});
-   run(c.gifts.includes(person)?'已受賞':'賞賜兵器 ×1',{type:'gift',id:person});
+   run(c.gifts.includes(person)?'已受賞':(c.treasures?'賞賜寶物 ×1':'賞賜兵器 ×1'),{type:'gift',id:person});
   }else if(page==='內政'){
    const plots=s.buildings.filter(b=>['farmland','fishery','market','tavern'].includes(b.kind)&&b.progress===1);
    const b=plots.find(b=>b.id===plot)??plots[0];
@@ -101,6 +102,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    }
    line('已佔領　'+(c.occupied.join('、')||'尚無'));
   }else if(page==='操練'){
+   pane.classList.add('drills');
    const h=s.heroes[person],a=h.corps??baseline(c.morale);
    const roster=w.people.map((p,i)=>{
     const soldiers=c.loadouts?.find(u=>u.id===i)?.soldiers??0;
@@ -123,19 +125,23 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    if(!towns.length){line('各地皆已歸附');return}
    if(!towns.some(t=>t.title===town))town=towns[0].title;
    const f=fort(w,town),tasks=Object.keys(missions) as Task[],items=Object.keys(loot) as Item[];
+   pane.classList.add('envoys');
    select('對方城寨',towns.map(t=>t.region+' · '+t.title+(s.heroes.some(h=>h.prison===t.title)?' 有俘虜':'')),towns.findIndex(t=>t.title===town),i=>town=towns[i].title);
    line('友好 '+f.friends+' · 盟期 '+Math.max(0,f.treaty-day(w))+' 日 · '+(f.sleep?'昏睡 '+f.sleep+' 日':'金 '+f.stock.money+' 糧 '+f.stock.food));
    if(f.mission)line(w.people[f.mission.id].name+' 執行'+f.mission.task+'中');
    else{
     select('外交指令',tasks,tasks.indexOf(task),i=>task=tasks[i]);
     if(task==='索討'||task==='竊盜')select('索取物資',items.map(k=>loot[k]+' × '+f.stock[k]),items.indexOf(item),i=>item=items[i]);
-    const ids=w.people.map((_,i)=>i).sort((a,b)=>level(w,b,task)-level(w,a,task));
+    const priority=(i:number)=>level(w,i,task)+(idle(s.heroes[i])?10:0);
+    const ids=w.people.map((_,i)=>i).sort((a,b)=>priority(b)-priority(a));
+    if(level(w,person,task)<missions[task]||!idle(s.heroes[person]))person=ids.find(i=>idle(s.heroes[i])&&level(w,i,task)>=missions[task])??person;
     select('使者',ids.map(i=>w.people[i].name+' · '+trade(task)+' '+level(w,i,task)+' · '+s.heroes[i].status),ids.indexOf(person),i=>person=ids[i]);
     const cmd={type:'send',task,town,item,id:person} as const;
-    run('派遣 · 金 80 · 暫估 '+odds(w,cmd)+'%',cmd);
+    const reason=!idle(s.heroes[person])?'須待命':level(w,person,task)<missions[task]?'需 '+trade(task)+' '+missions[task]+' 級':'';
+    run(reason||'派遣 · 金 80 · 暫估 '+odds(w,cmd)+'%',cmd).disabled=!!reason;
     line('需 '+trade(task)+' '+missions[task]+' 級 · 一日回報 · 每兩次出使提升一級（暫定）');
    }
-   line('當地好漢　'+(locals(w,town).join('、')||'無'));
+   line('駐守　'+(f.staff.join('、')||'無')+' · 我方寶物 '+(c.treasures??0));
   }else if(page==='整備'){
    prepare(w,pane,structuredClone(c.loadouts??[]),result=>{
     const msg=order(w,{type:'equip',team:result});

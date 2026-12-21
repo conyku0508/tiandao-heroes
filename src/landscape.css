@@ -176,3 +176,9 @@ footer.collapsed #jobs,#roster button[hidden]{display:none}
 .unit-card .clash{width:27%}
 .unit-card .army-tools{margin-top:4px}
 @media(max-width:730px){.unit-kit input{font-size:13px;padding:0}.unit-card .clash{width:22%}#council .unit-kit button{padding:0}}
+
+#council .envoys select,#council .drills select[aria-label="訓練兵種"]{width:49%;margin:1px}
+#council .envoys select[aria-label="對方城寨"]{width:100%}
+#council .envoys p,#council .drills p{font-size:13px;line-height:1.3;margin:3px}
+#council button:disabled{opacity:.65}
+#council summary{cursor:pointer;color:#285780;padding:10px 0}

@@ -1,18 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {World} from '../src/systems/world';
-import {fresh,guests,order,regions,targets} from '../src/systems/campaign';
+import {fresh,order,regions,targets} from '../src/systems/campaign';
 import {validateSave} from '../src/services/save';
 import {RULES} from '../src/data/rules';
 const start=()=>new World(undefined,5,{period:1,leader:'魯智深'});
-test('hire, assign and reload, rejecting duplicate or unknown recruits',()=>{
- const w=start(),name=guests(w)[0].name;
- order(w,{type:'hire',name});order(w,{type:'hire',name});
- assert.equal(w.people.length,10);
- assert.equal(w.assign([9],w.at(27,27)!.id),null);
- const read=new World(validateSave(w.state));assert.deepEqual(read.people,w.people);
- assert.deepEqual(read.state,w.state);
- w.state.campaign!.recruits[0]='魯智深';assert.throws(()=>validateSave(w.state));
+test('no direct hiring from a roster',()=>{
+ const w=start();
+ order(w,{type:'hire',name:'宋江',id:0});
+ assert.equal(w.people.length,9);
+ assert.equal(w.state.money,2400);
 });
 test('goods, upgrades, alms, barracks and daily draft lock',()=>{
  const w=start(),s=w.state;
@@ -27,13 +24,14 @@ test('goods, upgrades, alms, barracks and daily draft lock',()=>{
   w.build(kind,t.x,t.y);s.buildings.at(-1)!.progress=1;
  }
  order(w,{type:'draft'});order(w,{type:'draft'});assert.equal(s.campaign!.soldiers,48);
- order(w,{type:'train'});assert.equal(s.campaign!.morale,55);
+ order(w,{type:'equip',team:[{id:0,soldiers:48,ships:0,horses:0,weapons:0,scrolls:0}]});
+ order(w,{type:'train',id:0,arm:'步兵'});w.advance(2*RULES.dayTicks);
+ assert.equal(s.heroes[0].corps!.morale,55);
  assert.deepEqual(validateSave(s),s);
 });
 test('treaties block assaults, combat saves resume the same round, final hit requires melee',()=>{
  const w=start(),s=w.state;
- const region=regions.indexOf('遼');
- for(const type of ['visit','visit','ally'] as const)order(w,{type,region});
+ s.campaign=fresh();s.campaign.treaties[regions.indexOf('遼')]=90;
  const c=s.campaign!;c.soldiers=100;c.horses=100;c.ships=100;
  const march={type:'march',target:targets[0],id:0,raid:false} as const;
  order(w,march);assert.ok(!s.campaign!.battle);

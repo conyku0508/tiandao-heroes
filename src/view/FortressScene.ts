@@ -57,6 +57,11 @@ export class FortressScene extends Phaser.Scene {
   list.forEach((v,i)=>{
    const {sprite,tag}=this.guests[i]??={sprite:this.add.image(0,0,'dense-hero-0').setOrigin(32/104,52/60),
     tag:this.add.text(0,0,'',{fontSize:'14px',color:'#fff1bf',backgroundColor:'#194941',padding:{x:4,y:2}}).setOrigin(.5,1)};
+   if(!sprite.input){
+    const visit=()=>{const guest=this.world.state.campaign?.roads?.visitors[i];if(guest)this.pickSprite(guest.x,guest.y,null)};
+    sprite.setInteractive({pixelPerfect:true,alphaTolerance:40}).on('pointerup',visit);
+    tag.setInteractive().on('pointerup',visit);
+   }
    const p=project(v.x,v.y,w.tile(v.x,v.y).z),next=w.tiles[v.path[0]];
    const dest=next?project(next.x,next.y,next.z):p;
    const tick=s.tick+this.elapsed/100,f=tick%2/2;
