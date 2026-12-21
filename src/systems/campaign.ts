@@ -1,3 +1,4 @@
+import {available,checkTeam,distribute,transfer,validUnits,type Battle,type Unit,type Loadout} from './units';
 import type {World,State} from './world';
 import {RULES,type BuildingKind} from '../data/rules';
 import {catalogue,roster,calendar,type Person} from '../data/chapters';
@@ -8,9 +9,8 @@ export const goods={food:['糧食',100,40],weapons:['武器',10,80],horses:['軍
 export type Good=keyof typeof goods;
 export const regions=[...new Set(sites.map(t=>t.region))];
 export const targets=[...sites.map(t=>t.title),'東京'];
-export const moves=['進軍','試探攻擊','頑強攻擊','果斷突擊','普通射擊','連續射擊','狙擊','落石','放火','妖術','道符療傷','召集士兵','休息','撤退'] as const;
+export const moves=['進軍','試探攻擊','頑強攻擊','果斷突擊','圍攻','單挑','普通射擊','連續射擊','狙擊','落石','放火','妖術','道符療傷','召集士兵','使敵混亂','休息','撤退'] as const;
 export type Move=typeof moves[number];
-type Battle={target:string;raid:boolean;id:number;enemy:number;range:number;round:number;energy:number;reserve:number};
 export type Campaign={
  recruits:string[];oaths:number[];gifts:number[];soldiers:number;morale:number;horses:number;ships:number;scrolls:number;
  friends:number[];treaties:number[];occupied:string[];battle?:Battle;won:boolean;lastCall:number;
@@ -39,8 +39,8 @@ export function validateCampaign(s:State){
  !list(c.oaths)||c.oaths.length>10||!c.oaths.every(n=>id(n)&&n>0)||!list(c.gifts)||!c.gifts.every(id)||
  !num(c.morale,100)||![c.soldiers,c.horses,c.ships,c.scrolls,c.lastCall+1].every(n=>num(n))||
  typeof c.won!=='boolean'||![c.friends,c.treaties].every(a=>Array.isArray(a)&&a.length===regions.length&&a.every(n=>num(n)))||
- b&&(!targets.includes(b.target)||!id(b.id)||typeof b.raid!=='boolean'||!num(b.round,30)||!b.round||
- !num(b.enemy)||!b.enemy||!num(b.range,6)||!num(b.reserve)||!num(b.energy,100)))throw Error('軍務存檔損毀');
+ b&&(!targets.includes(b.target)||!validUnits(s,b)||typeof b.raid!=='boolean'||!num(b.round,30)||!b.round||
+ !num(b.enemy)||!b.enemy))throw Error('軍務存檔損毀');
 }
 export const day=(w:World)=>Math.floor(w.state.tick/RULES.dayTicks);
 export const expired=(w:World)=>!!w.state.choice&&calendar(w.state.choice,w.state.tick).year>=1128;
@@ -63,7 +63,7 @@ export function fee(w:World,d:Person){
 export type Order=
  |{type:'buy'|'sell';item:Good}|{type:'hire';name:string}|{type:'gift'|'oath'|'upgrade';id:number}
  |{type:'train'|'draft'|'alms'}|{type:'visit'|'ally'|'cancel';region:number}
- |{type:'march';target:string;id:number;raid:boolean}|{type:'fight';move:Move};
+ |{type:'march';followUp?:boolean;team?:Loadout[];target:string;id:number;raid:boolean}|{type:'fight';id?:number;move:Move};
 
 export function order(w:World,o:Order):string{
  const s=w.state;if(!s.choice)return '請先建立劇本新局';
@@ -134,56 +134,111 @@ export function order(w:World,o:Order):string{
   c.treaties[i]=day(w)+90;return done('與'+regions[i]+'結盟九個月');
  }
  case 'march':{
-  const h=s.heroes[o.id];
   if(c.won||expired(w))return c.won?'已擒高俅':'已過 1128 年期限';
   if(!targets.includes(o.target)||w.title===o.target||c.occupied.includes(o.target))return '請選未佔領的要塞';
   if(c.treaties[regionOf(o.target)]>day(w))return '盟期內不可攻擊';
   if(o.target==='東京'&&((s.fame??0)<1000||o.raid))return '需民望千點取得聖旨，再選佔領';
-  if(!h||h.recovery||h.field||h.path.length||h.target!==null||h.stamina<10)return '請選待命且體力至少 10 的好漢';
-  if(c.soldiers<20||s.food<100||s.money<50)return '需兵 20、糧 100、金 50';
+  const team=o.team??distribute(s,[o.id]);
+  const error=checkTeam(s,team);
+  if(error)return error;
+  if(s.food<100||s.money<50)return '需糧 100、金 50';
   s.food-=100;s.money-=50;
-  const drowned=Math.floor(Math.max(0,c.soldiers-c.ships)/12);
-  c.soldiers-=drowned;
-  c.battle={target:o.target,id:o.id,raid:o.raid,enemy:o.target==='東京'?240:45+targets.indexOf(o.target)*2,
-   range:c.horses>=c.soldiers?1:3,round:1,energy:Math.floor(h.stamina),reserve:drowned};
-  return done('進軍'+o.target+'，渡河折兵 '+drowned);
+  transfer(s,team,-1);
+  const units=team.map(t=>{
+   const reserve=Math.floor(Math.max(0,t.soldiers-t.ships)/(w.people[t.id].profession==='船夫'?24:12));
+   return {...t,reserve,soldiers:t.soldiers-reserve,range:t.horses>=t.soldiers?1:3,acted:false,boosted:false};
+  });
+  c.battle={followUp:!!o.followUp,target:o.target,raid:o.raid,enemy:o.target==='東京'?240:45+targets.indexOf(o.target)*2,
+   units,round:1,enemyEnergy:100,confused:false};
+  return done('進軍'+o.target+'，渡河折兵 '+units.reduce((n,u)=>n+u.reserve,0));
  }
- case 'fight':return fight(w,c,o.move);
+ case 'fight':return fight(w,c,o.move,o.id);
  }
 }
 
-function fight(w:World,c:Campaign,m:Move){
+export const costs:Record<Move,number>={
+ 進軍:0,試探攻擊:5,頑強攻擊:10,果斷突擊:30,圍攻:15,單挑:5,
+ 普通射擊:10,連續射擊:20,狙擊:30,落石:10,放火:5,妖術:40,
+ 道符療傷:5,召集士兵:5,使敵混亂:5,休息:0,撤退:0
+};
+const spells:Partial<Record<Move,number>>={道符療傷:40,召集士兵:60,使敵混亂:100};
+export const overcast=(b:Battle)=>b.round%3===0;
+export function canAct(w:World,b:Battle,u:Unit,m:Move){
+ const p=w.people[u.id],energy=w.state.heroes[u.id].stamina;
+ if(!available(u))return '本隊已行動或無兵力';
+ if(!moves.includes(m))return '無此軍令';
+ if(m==='撤退'||m==='休息')return '';
+ if(energy<10||energy<costs[m])return '體力不足，請休息';
+ if(m==='進軍'&&u.moved)return '本回合已移動';
+ if(m==='進軍'&&u.range===1)return '已經接敵';
+ if(['試探攻擊','頑強攻擊','果斷突擊','圍攻','單挑','放火'].includes(m)&&u.range>1)return '請先進軍至近身';
+ if(m==='圍攻'&&b.units.filter(a=>a.soldiers&&a.range===1).length<2)return '需兩隊以上貼近敵軍';
+ if(['普通射擊','連續射擊','狙擊'].includes(m)&&u.range>Math.min(6,Math.floor(p.skill/15)))return '射程不足';
+ if(m==='狙擊'&&p.skill<80||m==='落石'&&p.strength<60||m==='放火'&&p.intelligence<60||m==='妖術'&&p.profession!=='道士')return '能力或職業不符';
+ if(m==='妖術'&&u.range>(p.intelligence>=90?5:p.intelligence>=80?3:1))return '妖術距離不足';
+ if(m==='使敵混亂'&&!overcast(b))return '陰天才能施放';
+ if(u.scrolls<(spells[m]??0))return '本隊道符不足';
+ if(m==='召集士兵'&&!u.reserve)return '本隊沒有散兵';
+ return '';
+}
+function fight(w:World,c:Campaign,m:Move,id?:number){
  const b=c.battle;if(!b)return '尚未出征';
- const p=w.people[b.id],s=w.state;
- const i=moves.indexOf(m),cost=[0,5,10,30,10,20,30,10,5,40,5,5,0,0][i];
- const melee=i>=1&&i<=3;
- if(i<0)return '無此軍令';
- if(i<12&&(b.energy<10||b.energy<cost))return '體力不足，請休息';
- if(melee&&b.range>1)return '請先進軍至近身';
- if(i===6&&p.skill<80||i===7&&p.strength<60||i===8&&p.intelligence<60||i===9&&p.profession!=='道士')return '能力或職業不符';
- if(i===10&&c.scrolls<40||i===11&&(c.scrolls<60||!b.reserve))return '道符或散兵不足';
- if(!i&&b.range===1)return '已經接敵';
- b.energy-=cost;
- let damage=0;
- if(i===0)b.range--;
- else if(i===10){c.scrolls-=40;b.energy=Math.min(p.health,b.energy+35)}
- else if(i===11){c.scrolls-=60;c.soldiers+=b.reserve;b.reserve=0}
- else if(i===12)b.energy=Math.min(p.health,b.energy+5);
- else if(i!==13){
-  const power=melee||i===7?p.strength:i<=6?p.skill:p.intelligence;
-  const factor=[0,.14,.26,.55,.13,.23,.4,.18,.12,.6][i];
-  damage=Math.max(1,Math.floor((power+(c.gifts.includes(b.id)?12:0)+Math.min(c.soldiers,s.weapons??0)*.25)*factor*(.6+c.morale/100)));
+ const u=id===undefined&&b.units.length===1?b.units[0]:b.units.find(t=>t.id===id);
+ if(!u)return '請選擇出戰好漢';
+ const error=canAct(w,b,u,m);if(error)return error;
+ const p=w.people[u.id],s=w.state,h=s.heroes[u.id];
+ const roll=(s.seed+31*u.id+17*b.round+7*b.enemy+3*moves.indexOf(m))%100;
+ const price=spells[m]??0;
+ const heal=(n:number)=>h.stamina=Math.min(p.health,h.stamina+n);
+ h.stamina-=costs[m];u.scrolls-=price;u.acted=true;
+ let message=p.name+' · '+m;
+ if(m==='進軍'){
+  u.range=Math.max(1,u.range-(u.horses>=u.soldiers?2:1));
+  if(b.followUp){u.moved=true;u.acted=false;message+='，仍可下令'}
+ }
+ else if(m==='休息')heal(h.stamina<1?1:5);
+ else if(price&&p.intelligence<80&&roll>=p.intelligence+20)message+='失敗';
+ else if(m==='道符療傷')heal(35);
+ else if(m==='召集士兵'){u.soldiers+=u.reserve;u.reserve=0}
+ else if(m==='狙擊'){
+  if(roll<p.skill-20){b.enemyEnergy=0;message+='命中'}else message+='落空';
+ }else if(m!=='撤退'){
+  const melee=['試探攻擊','頑強攻擊','果斷突擊','圍攻','單挑'].includes(m);
+  const shot=m==='普通射擊'||m==='連續射擊';
+  const power=melee||m==='落石'?p.strength:shot?p.skill:p.intelligence;
+  const rate={試探攻擊:.14,頑強攻擊:.26,果斷突擊:.55,圍攻:.65,單挑:.15,普通射擊:.13,
+   連續射擊:.08,落石:.18,放火:.12,妖術:.6,使敵混亂:.22}[m];
+  const hits=m==='連續射擊'?Math.min(4,1+Math.floor(p.skill/25)):1;
+  const attack=power+(c.gifts.includes(u.id)?12:0)+Math.min(u.soldiers,u.weapons)*.25;
+  const damage=Math.max(1,Math.floor(attack*rate*(.6+c.morale/100)*(b.confused?2:1)*hits));
+  const old=b.enemy;
   b.enemy=Math.max(melee?0:1,b.enemy-damage);
+  if(m==='使敵混亂')b.confused=true;
+  message+=' −'+(old-b.enemy)+' 兵';
+  if(!u.boosted&&melee&&roll<5&&b.enemy){
+   u.boosted=true;u.acted=false;heal(40);message+='，士氣大增，可再行動';
+  }
  }
- if(b.enemy&&i!==13){
-  const lost=Math.min(c.soldiers,Math.ceil((3+b.enemy/18)*(c.oaths.includes(b.id)?.65:1)));
-  c.soldiers-=lost;b.reserve+=lost;
+ if(b.enemy&&m!=='撤退'){
+  if(b.units.some(available))return message;
+  const front=b.units.filter(t=>t.soldiers).sort((a,z)=>a.range-z.range||a.id-z.id)[0];
+  if(!b.confused&&b.enemyEnergy>=10){
+   const lost=Math.min(front.soldiers,Math.ceil((3+b.enemy/18)*(c.oaths.includes(front.id)?.65:1)));
+   front.soldiers-=lost;front.reserve+=lost;
+   message+='，'+w.people[front.id].name+' 受擊 −'+lost;
+  }else{
+   message+='，敵未反擊';
+   b.enemyEnergy=Math.min(100,b.enemyEnergy+1);b.confused=false;
+  }
+  if(b.round<30&&b.units.some(t=>t.soldiers)){
+   b.round++;
+   for(const t of b.units){t.acted=false;t.boosted=false;delete t.moved}
+   return message;
+  }
  }
- const finished=!b.enemy||i===13||!c.soldiers||b.round===30;
- if(!finished){b.round++;return '敵餘 '+b.enemy+' 兵，距離 '+b.range+' 格'}
- s.heroes[b.id].stamina=b.energy;
+ transfer(s,b.units,1);
  delete c.battle;
- let result=i===13?'撤回本寨':'遠征失利';
+ let result=m==='撤退'?'撤回本寨':'遠征失利';
  if(!b.enemy){
   if(b.raid){s.money+=320;s.food+=350;result='掠得金 320、糧 350'}
   else{c.occupied.push(b.target);result='攻下'+b.target}

@@ -1,5 +1,7 @@
-import {gallery,clash} from './Showcase';
-import {goods,order,stock,guests,fee,regions,day,targets,moves,fresh,expired,type Good,type Order} from '../systems/campaign';
+import {field,prepare} from './Army';
+import {distribute,type Loadout} from '../systems/units';
+import {gallery} from './Showcase';
+import {goods,order,stock,guests,fee,regions,day,targets,fresh,expired,type Good,type Order} from '../systems/campaign';
 import type {World} from '../systems/world';
 import {definitions} from '../data/rules';
 
@@ -8,6 +10,7 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
  dialog.id='council';
  const s=w.state;
  let page=s.campaign?.battle?'交鋒':'人事',person=0,place=targets.find(t=>t!==w.title)!,region=regions.findIndex(r=>r!==w.site?.region);
+ let team:Loadout[]=[];
  let good:Good='food',plot=-1;
  dialog.onclose=()=>dialog.remove();
  document.body.append(dialog);
@@ -68,8 +71,10 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    line('每批 '+amount+'　暫定固定市價');
    run('買入 · 金 '+price,{type:'buy',item:good});run('賣出 · 得金 '+Math.floor(price*.7),{type:'sell',item:good});
   }else if(page==='軍備'){
-   line('兵力 '+c.soldiers+'　士氣 '+c.morale+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
-   if(!battle){
+   line((battle?'留守兵力 ':'兵力 ')+c.soldiers+'　士氣 '+c.morale+'　兵器 '+stock(w,'weapons')+'　軍馬 '+c.horses+'　軍船 '+c.ships+'　道符 '+c.scrolls);
+   if(battle){
+    for(const u of battle.units)line(w.people[u.id].name+'　兵 '+u.soldiers+'　武 '+u.weapons+'　馬 '+u.horses+'　船 '+u.ships+'　符 '+u.scrolls);
+   }else{
     run('徵兵 · 金糧各 60',{type:'draft'});run('練兵 · 糧 30',{type:'train'});
     line('先建軍營，每日可徵一次。練兵需練兵場。');
    }
@@ -78,18 +83,28 @@ export function council(w:World,scene:Phaser.Scene,guide:()=>void,save:()=>Promi
    select('往來地區',regions.map((r,i)=>r+' · 友好 '+c.friends[i]+' · 盟期剩 '+Math.max(0,c.treaties[i]-day(w))+' 日'),region,i=>region=i);
    run('訪問 · 金 80',{type:'visit',region});run('締盟',{type:'ally',region});run('解盟',{type:'cancel',region});
    line('每次訪問增加 25 友好，達 50 可締盟，90 日內不得攻打。');
+  }else if(page==='編制'){
+   prepare(w,pane,structuredClone(team),result=>{team=result;person=team[0].id;page='遠征';draw()});
   }else if(page==='遠征'){
    line(c.won?'已擒高俅，奉詔功成':expired(w)?'已過期限，可繼續經營':(s.fame??0)>=1000?'聖旨已至，可攻東京':'民望達千，1128 年前佔領東京。需金 50、糧 100、兵 20。');
-   choose();select('進軍要塞',targets.map(t=>t+(t===w.title?' · 本寨':c.occupied.includes(t)?' · 已佔':'')),targets.indexOf(place),i=>place=targets[i]);
-   run('佔領',{type:'march',target:place,id:person,raid:false});run('掠奪',{type:'march',target:place,id:person,raid:true});
+   if(team.length)line('出征 '+team.length+' 隊 · '+team.slice(0,4).map(u=>w.people[u.id].name).join('、')+(team.length>4?'…':''));
+   else choose();
+   select('進軍要塞',targets.map(t=>t+(t===w.title?' · 本寨':c.occupied.includes(t)?' · 已佔':'')),targets.indexOf(place),i=>place=targets[i]);
+   button('編制',()=>{
+    if(!team.length){
+     const h=s.heroes[person];
+     team=distribute(s,h.target===null&&!h.path.length&&!h.field&&!h.recovery&&h.stamina>=10?[person]:[]);
+    }
+    page='編制';draw();
+   });
+   if(team.length)button('重選',()=>{team=[];draw()});
+   for(const raid of [false,true])button(raid?'掠奪':'佔領',()=>{
+    const result=order(w,{type:'march',target:place,id:person,team:team.length?team:undefined,raid});
+    if(c.battle||s.campaign?.battle){team=[];page='交鋒'}
+    draw(result);
+   });
   }else if(battle){
-   line(battle.target+'　第 '+battle.round+'/30 回合　敵 '+battle.enemy+'　距 '+battle.range+' 格');
-   line(w.people[battle.id].name+'　體 '+battle.energy+'　兵 '+c.soldiers+'　符 '+c.scrolls+'　近攻方可擒敵');
-   select('戰術',Array.from(moves),0,()=>{});
-   const tactics=pane.querySelector('select')!;
-   tactics.onchange=null;
-   clash(scene,pane,w.people[battle.id].name,battle.target,()=>moves[tactics.selectedIndex]);
-   button('執行戰術',()=>{const result=order(w,{type:'fight',move:moves[tactics.selectedIndex]});if(!c.battle)page='遠征';draw(result)});
+   field(w,scene,pane,battle,msg=>{if(!c.battle)page='遠征';draw(msg)});
   }
  }
  draw();dialog.showModal();
